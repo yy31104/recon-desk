@@ -165,3 +165,10 @@ footer i { font-size: 16px; line-height: 19px }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important }
 }
+.evidence-note { margin-top: 15px; padding: 12px 14px; border-left: 3px solid #b07826; background: #fff7e6; font-size: 14px }
+.history-evidence { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px }
+.history-evidence button, .evidence-note button { color: var(--teal); padding: 6px 0; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+.evidence-pages { flex-wrap: wrap; gap: 0 5px }
+select { min-width: 0; max-width: 100%; text-overflow: ellipsis }
+
+.notice span { overflow-wrap: anywhere; min-width: 0 }

@@ -11,10 +11,10 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("monitoring")
 class ReviewMetrics {
-    private record Sample(long pending, double age, long retrying, long unprojected) {}
+    private record Sample(long pending, double age, long retrying, long unprojected, int quarantineOpen) {}
 
     private final JdbcTemplate db;
-    private volatile Sample sample = new Sample(0, 0, 0, 0);
+    private volatile Sample sample = new Sample(0, 0, 0, 0, 0);
     private volatile boolean available;
 
     ReviewMetrics(JdbcTemplate db, MeterRegistry registry,
@@ -25,6 +25,7 @@ class ReviewMetrics {
         registry.gauge("recon.outbox.oldest.seconds", this, m -> m.sample.age());
         registry.gauge("recon.outbox.retrying", this, m -> m.sample.retrying());
         registry.gauge("recon.consumer.unprojected", this, m -> m.sample.unprojected());
+        registry.gauge("recon.consumer.quarantine.open", this, m -> m.sample.quarantineOpen());
         registry.gauge("recon.sample.up", this, m -> m.available ? 1 : 0);
     }
 
@@ -37,9 +38,10 @@ class ReviewMetrics {
                        greatest(0, extract(epoch FROM now() -
                            min(o.created_at) FILTER (WHERE o.published_at IS NULL))),
                        count(*) FILTER (WHERE o.published_at IS NULL AND o.attempts > 0),
-                       count(*) FILTER (WHERE o.published_at IS NOT NULL AND coalesce(p.version, 0) < o.version)
+                       count(*) FILTER (WHERE o.published_at IS NOT NULL AND coalesce(p.version, 0) < o.version),
+                       EXISTS (SELECT FROM review_event_quarantine WHERE acknowledged_at IS NULL)::integer
                   FROM review_outbox o LEFT JOIN review_projection p USING (case_id)
-                """, (row, n) -> new Sample(row.getLong(1), row.getDouble(2), row.getLong(3), row.getLong(4)));
+                """, (row, n) -> new Sample(row.getLong(1), row.getDouble(2), row.getLong(3), row.getLong(4), row.getInt(5)));
             available = true;
         } catch (DataAccessException failure) {
             available = false;

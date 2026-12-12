@@ -12,7 +12,7 @@
 
     <groupId>dev.recondesk</groupId>
     <artifactId>recon-desk</artifactId>
-    <version>0.2.0-RC2</version>
+    <version>0.3.0-RC3</version>
 
     <properties>
         <java.version>21</java.version>

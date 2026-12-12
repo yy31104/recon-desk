@@ -59,7 +59,18 @@ class MonitoringTest extends HttpTest {
                 "recon_outbox_oldest_seconds 0.0", "recon_outbox_retrying 0.0", "recon_consumer_unprojected 1.0");
             db.update("INSERT INTO review_projection(case_id,version,state) SELECT case_id,version,state FROM case_events");
             sampler.sample();
-            assertThat(read(metrics, SCRAPE).body()).contains("recon_consumer_unprojected 0.0");
+            assertThat(read(metrics, SCRAPE).body()).contains("recon_consumer_unprojected 0.0",
+                "recon_consumer_quarantine_open 0.0");
+            db.update("""
+                INSERT INTO review_event_quarantine(topic, partition_id, record_offset, reason)
+                VALUES ('recon.review.v1',0,10,'TOMBSTONE'), ('recon.review.v1',0,11,'KEY_MISMATCH')
+                """);
+            sampler.sample();
+            assertThat(read(metrics, SCRAPE).body()).contains("recon_consumer_quarantine_open 1.0")
+                .doesNotContain("TOMBSTONE", "KEY_MISMATCH", "recon.review.v1", "record_offset");
+            db.update("UPDATE review_event_quarantine SET acknowledged_at=now()");
+            sampler.sample();
+            assertThat(read(metrics, SCRAPE).body()).contains("recon_consumer_quarantine_open 0.0");
         }
     }
 

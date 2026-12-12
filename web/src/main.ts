@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { CaseSummary, Decision, Detail, Observation, Operator, Queue, ReviewEvent, RequestFailure, post, read } from './api';
 
+type Anchor = Pick<Observation, 'reportId' | 'ordinal'>;
 interface Draft { reason: string; decision: Decision | null }
 interface Pages { cases: string[]; pending: string[] }
 
 // List positions change when new reports arrive. Keep drafts tied to the exact observation.
-function rowKey(caseId: string, row: Pick<Observation, 'reportId' | 'ordinal'>): string {
+function rowKey(caseId: string, row: Anchor): string {
   return `${caseId}:${row.reportId}:${row.ordinal}`;
 }
 
@@ -33,11 +34,26 @@ class App {
   readonly current = computed(() => this.detail()?.investigation);
   readonly offPage = computed(() => !!this.current() && !this.queue().cases.some(c => c.id === this.current()?.id));
   readonly evidenceIndex = signal(0);
-  readonly evidence = computed(() => this.detail()?.observations[this.evidenceIndex()]);
+  readonly evidencePages = signal<string[]>([]);
+  readonly evidenceChanged = signal(false);
+  readonly choices = computed(() => {
+    const detail = this.detail();
+    if (!detail) return [];
+    return detail.focused ? [...detail.observations, detail.focused] : detail.observations;
+  });
+  readonly evidence = computed(() => this.choices()[this.evidenceIndex()]);
+  readonly laterEvidence = computed(() => {
+    const last = this.events().at(-1);
+    return last?.version === 2 && last.evidenceRevision != null
+      ? (this.detail()?.evidenceRevision ?? 0) - last.evidenceRevision : 0;
+  });
+  private readonly evidenceTitle = viewChild<ElementRef<HTMLElement>>('evidenceTitle');
   readonly reviewer = computed(() => this.user()?.role === 'REVIEWER');
   readonly canDecide = computed(() => this.current()?.state === 'CLAIMED'
     && this.current()?.owner === this.user()?.username && this.reviewer());
-  private readonly selections = new Map<string, string>();
+  private readonly selections = new Map<string, Anchor>();
+  private readonly revisions = new Map<string, number>();
+  private readonly changed = new Set<string>();
   private readonly drafts = new Map<string, Draft>();
   draft: Draft = { reason: '', decision: null };
   username = '';
@@ -54,6 +70,11 @@ class App {
     this.pages.set({ cases: [], pending: [] });
     this.events.set([]);
     this.selections.clear();
+    this.conflict.set(false);
+    this.evidencePages.set([]);
+    this.evidenceChanged.set(false);
+    this.changed.clear();
+    this.revisions.clear();
     this.drafts.clear();
     this.draft = { reason: '', decision: null };
     this.password = '';
@@ -70,7 +91,7 @@ class App {
       const status = error instanceof RequestFailure ? error.status : 0;
       if (status === 409) {
         this.conflict.set(true);
-        this.message.set('This case changed. Refresh to see the current owner. Your draft is still here.');
+        this.message.set('This case changed. Refresh and check ownership and evidence before continuing. Your draft is still here.');
       } else if (status === 401) {
         this.clearSession();
         if (!this.initializing()) {
@@ -82,7 +103,8 @@ class App {
         this.message.set('Check your decision, reason and evidence before submitting.');
       } else {
         this.offline.set(true);
-        this.message.set(status ? 'The server could not complete this request. Refresh to check the saved state.'
+        const incident = error instanceof RequestFailure && error.incident ? ' Reference ' + error.incident : '';
+        this.message.set(status ? 'The server could not complete this request. Refresh to check the saved state.' + incident
           : 'Connection lost. Reconnect and refresh to check the saved state.');
       }
       if (this.message()) {
@@ -126,11 +148,11 @@ class App {
 
   selectEvidence(index: number) {
     const detail = this.detail();
-    const row = detail?.observations[index];
+    const row = this.choices()[index];
     if (!detail || !row) return;
     const id = detail.investigation.id;
     const key = rowKey(id, row);
-    this.selections.set(id, key);
+    this.selections.set(id, { reportId: row.reportId, ordinal: row.ordinal });
     this.evidenceIndex.set(index);
     this.draft = this.drafts.get(key) ?? { reason: '', decision: null };
     this.drafts.set(key, this.draft);
@@ -148,7 +170,23 @@ class App {
     return this.run(() => this.load(undefined, { cases: [], pending: [] }));
   }
 
-  private async load(id?: string, pages = this.pages()) {
+  pageEvidence(forward: boolean) {
+    const stack = this.evidencePages();
+    const next = this.detail()?.nextCursor;
+    if (forward ? !next : !stack.length) return;
+    return this.showEvidence(undefined, forward ? [...stack, next!] : stack.slice(0, -1));
+  }
+
+  showEvidence(anchor?: Anchor, cursors: string[] = []) {
+    const id = this.current()?.id;
+    if (!id) return;
+    return this.run(async () => {
+      await this.load(id, this.pages(), { cursors, anchor });
+      afterNextRender(() => this.evidenceTitle()?.nativeElement.focus(), { injector: this.injector });
+    });
+  }
+
+  private async load(id?: string, pages = this.pages(), jump?: { cursors: string[]; anchor?: Anchor }) {
     const query = new URLSearchParams();
     if (pages.cases.length) query.set('caseCursor', pages.cases.at(-1)!);
     if (pages.pending.length) query.set('pendingCursor', pages.pending.at(-1)!);
@@ -160,13 +198,42 @@ class App {
       this.events.set([]);
     } else {
       const path = '/cases/' + selected;
-      const detail = await read<Detail>(path);
       const events = await read<ReviewEvent[]>(path + '/history');
+      const anchor = jump ? jump.anchor : (this.selections.get(selected) ?? events.at(-1));
+      const cursors = jump?.cursors ?? [];
+      const params = new URLSearchParams();
+      if (cursors.length) params.set('cursor', cursors.at(-1)!);
+      if (anchor) {
+        params.set('focusReportId', anchor.reportId);
+        params.set('focusOrdinal', String(anchor.ordinal));
+      }
+      const detail = await read<Detail>(params.size ? path + '?' + params : path);
       if (events.length !== detail.investigation.version) throw new RequestFailure(409);
+      const index = !anchor ? 0 : detail.focused ? detail.observations.length
+        : detail.observations.findIndex(row => rowKey(selected, row) === rowKey(selected, anchor));
+      if (index < 0) throw new RequestFailure(409);
+
+      // A transport failure can hide a committed decision. Reconcile only an
+      // exact match against the owner's immutable event, without resubmitting.
       const last = events.at(-1);
-      const previous = this.selections.get(selected) ?? (last && rowKey(selected, last));
+      if (last?.version === 2 && last.actor === this.user()?.username) {
+        const key = rowKey(selected, last);
+        const draft = this.drafts.get(key);
+        if (draft && draft.reason.trim() === last.reason && draft.decision === last.state) this.drafts.delete(key);
+      }
+      const prior = this.revisions.get(selected);
+      if (prior !== undefined && prior !== detail.evidenceRevision) {
+        // Keep the text, but require a new explicit choice for EVERY draft on this case.
+        for (const [key, draft] of this.drafts) {
+          if (key.startsWith(selected + ':')) draft.decision = null;
+        }
+        this.changed.add(selected);
+      }
+      this.revisions.set(selected, detail.evidenceRevision);
+      this.evidenceChanged.set(this.changed.has(selected));
+      this.evidencePages.set(cursors);
       this.detail.set(detail);
-      this.selectEvidence(Math.max(0, detail.observations.findIndex(o => rowKey(selected, o) === previous)));
+      this.selectEvidence(index);
       this.events.set(events);
       queue.cases = queue.cases.map(item => item.id === selected ? detail.investigation : item);
     }
@@ -182,7 +249,7 @@ class App {
     if (!item || !evidence || this.conflict() || this.offline() || !this.reviewer()) return;
     if (action === 'decisions' && (!this.canDecide() || !this.draft.decision || !this.draft.reason.trim())) return;
     const body = { version: item.version, reportId: evidence.reportId, ordinal: evidence.ordinal,
-      ...(action === 'decisions' ? this.draft : {}) };
+      ...(action === 'decisions' ? { ...this.draft, evidenceRevision: this.detail()!.evidenceRevision } : {}) };
     return this.run(async () => {
       await post('/cases/' + item.id + '/' + action, body);
       if (action === 'decisions') this.drafts.delete(rowKey(item.id, evidence));

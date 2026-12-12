@@ -36,8 +36,9 @@ The review sampler makes one aggregate query every five seconds. Counts span all
 | `recon_outbox_oldest_seconds` | Age of the oldest pending event, zero for an empty queue |
 | `recon_outbox_retrying` | Pending events with at least one failed publish attempt |
 | `recon_consumer_unprojected` | Published versions newer than the latest projection of their case. This measures application progress independently of Kafka offsets. |
+| `recon_consumer_quarantine_open` | One if any rejected record still needs review. See the [response procedure](Quarantine.md). |
 
-Prometheus evaluates [six local rules](../../ops/monitoring/prometheus/alerts.yml) every five seconds. The dashboard counts firing alerts. Inspect names and summaries with the command below. No external notifications are configured.
+Prometheus evaluates [seven local rules](../../ops/monitoring/prometheus/alerts.yml) every five seconds. The dashboard counts firing alerts. Inspect names and summaries with the command below. No external notifications are configured.
 
 ```sh
 recon_monitor exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/alerts
@@ -54,7 +55,7 @@ recon_monitor exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/alerts
 
 The last two rules require both `recon_events_enabled == 1` and `recon_sample_up == 1`. A continuously busy projection queue can trigger the last rule even while it progresses. The thresholds are local demo settings.
 
-## Verification
+## RC2 verification history
 
 ```sh
 ./mvnw -Dtest=MonitoringTest test

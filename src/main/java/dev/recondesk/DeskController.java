@@ -2,9 +2,6 @@ package dev.recondesk;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -16,24 +13,20 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 @RestController
 class DeskController {
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private final ReportImporter importer;
-    private final Investigations cases;
+    private final EvidenceReader evidence;
     private final QueueReader queue;
     private final JdbcTemplate db;
-    private final ObjectMapper json;
 
-    DeskController(ReportImporter importer, Investigations cases, QueueReader queue, JdbcTemplate db, ObjectMapper json) {
+    DeskController(ReportImporter importer, EvidenceReader evidence, QueueReader queue, JdbcTemplate db) {
         this.importer = importer;
-        this.cases = cases;
+        this.evidence = evidence;
         this.queue = queue;
         this.db = db;
-        this.json = json;
     }
 
     @PostMapping(value = "/reports", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -59,24 +52,12 @@ class DeskController {
         return queue.read(Operator.current().workspace(), limit, caseCursor, pendingCursor);
     }
 
-    record Observation(UUID reportId, String digest, String matcherRevision, LocalDate businessDate,
-                       long statementVersion, Instant importedAt, JsonNode expected, JsonNode actual, JsonNode refs,
-                       int ordinal) {}
-    record Detail(CaseSummary investigation, List<Observation> observations) {}
-
     @GetMapping("/cases/{id}")
-    Detail detail(@PathVariable UUID id) {
-        var item = cases.findByWorkspaceAndId(Operator.current().workspace(), id).orElseThrow(DeskController::missing);
-        var observations = db.query("""
-            SELECT report_id, digest, matcher_revision, business_date, statement_version, imported_at,
-                   expected, actual, refs, o.ordinal
-            FROM observations o JOIN reports r ON o.report_id=r.id
-            WHERE o.workspace=? AND case_id=? ORDER BY imported_at DESC, report_id, ordinal
-            """, (rs, row) -> new Observation(rs.getObject(1, UUID.class), rs.getString(2),
-                rs.getString(3), rs.getObject(4, LocalDate.class), rs.getLong(5),
-                rs.getTimestamp(6).toInstant(), json.readTree(rs.getString(7)), json.readTree(rs.getString(8)),
-                json.readTree(rs.getString(9)), rs.getInt(10)), Operator.current().workspace(), id);
-        return new Detail(item, observations);
+    EvidenceReader.Detail detail(@PathVariable UUID id, @RequestParam(defaultValue = "25") int limit,
+                                 @RequestParam(required = false) String cursor,
+                                 @RequestParam(required = false) UUID focusReportId,
+                                 @RequestParam(required = false) Integer focusOrdinal) {
+        return evidence.read(Operator.current().workspace(), id, limit, cursor, focusReportId, focusOrdinal);
     }
 
     static ResponseStatusException missing() {

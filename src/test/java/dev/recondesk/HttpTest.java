@@ -31,7 +31,7 @@ abstract class HttpTest {
     @Container static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18");
     static final HttpClient client = HttpClient.newHttpClient();
     static final JsonMapper json = JsonMapper.builder().build();
-    private static final String PASSWORD = UUID.randomUUID().toString();
+    static final String PASSWORD = UUID.randomUUID().toString();
     static ConfigurableApplicationContext app;
     static String base;
     static JdbcTemplate db;

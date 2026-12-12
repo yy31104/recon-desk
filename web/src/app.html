@@ -116,18 +116,33 @@
             @if (evidence(); as obs) {
               <section class="panel">
                 <div class="line">
-                  <h2><i class="ti ti-file-search" aria-hidden="true"></i> Evidence</h2>
+                  <h2 #evidenceTitle tabindex="-1"><i class="ti ti-file-search" aria-hidden="true"></i> Evidence</h2>
                   <a data-testid="source" [href]="'/reports/' + obs.reportId" target="_blank" rel="noopener">
                     Source JSON <i class="ti ti-external-link" aria-hidden="true"></i>
                   </a>
                 </div>
-                @if (detail()!.observations.length > 1) {
+                @if (laterEvidence() > 0) {
+                  <div class="evidence-note" role="status">New evidence arrived after the decision. The recorded outcome is unchanged.
+                    <button (click)="showEvidence()" [disabled]="busy()">View latest evidence</button>
+                  </div>
+                }
+                @if (detail()!.evidenceRevision > 1) {
                   <label for="observation">Evidence for this review</label>
                   <select id="observation" [ngModel]="evidenceIndex()" (ngModelChange)="selectEvidence($event)" [disabled]="busy()">
-                    @for (entry of detail()!.observations; track $index) {
-                      <option [ngValue]="$index">{{ entry.businessDate }} · Statement {{ entry.statementVersion }} · {{ entry.digest.slice(0, 8) }} · Evidence row {{ entry.ordinal + 1 }}</option>
+                    @for (entry of choices(); track $index) {
+                      <option [ngValue]="$index">{{ entry === detail()!.focused ? 'Pinned · ' : '' }}{{ entry.businessDate }} · Statement {{ entry.statementVersion }} · {{ entry.digest.slice(0, 8) }} · Evidence row {{ entry.ordinal + 1 }}</option>
                     }
                   </select>
+                }
+                @if (detail()!.nextCursor || evidencePages().length) {
+                  <div class="pager line evidence-pages">
+                    <button aria-label="Previous evidence" (click)="pageEvidence(false)" [disabled]="busy() || !evidencePages().length">Previous</button>
+                    <span aria-live="polite">Page {{ evidencePages().length + 1 }} · {{ detail()!.evidenceRevision }} total</span>
+                    <button aria-label="Next evidence" (click)="pageEvidence(true)" [disabled]="busy() || !detail()!.nextCursor">Next</button>
+                  </div>
+                  @if (obs === detail()!.focused) {
+                    <p class="fine">Pinned from another page. The values below come from your selected row.</p>
+                  }
                 }
                 <h3 class="field">{{ words(c.field) }}</h3>
                 <div class="compare" [class.long]="display(obs.expected).length > 8 || display(obs.actual).length > 8">
@@ -144,6 +159,7 @@
                   <summary>Report provenance</summary>
                   <dl>
                     <dt>Statement</dt><dd>Version {{ obs.statementVersion }}</dd>
+                    <dt>Source position</dt><dd><code>{{ obs.sourceIndex == null ? 'Unknown (legacy import)' : 'issues[' + obs.sourceIndex + ']' }}</code></dd>
                     <dt>Imported</dt><dd>{{ obs.importedAt | date:'dd MMM y, HH:mm:ss':'UTC' }} UTC</dd>
                     <dt>Provider</dt><dd><code>{{ c.provider }}</code></dd>
                     <dt>Report ID</dt><dd><code>{{ obs.reportId }}</code></dd>
@@ -164,6 +180,12 @@
                       <a [href]="'/reports/' + event.reportId" target="_blank" rel="noopener">Report <i class="ti ti-external-link" aria-hidden="true"></i></a>
                     </div>
                     <span class="fine">{{ event.occurredAt | date:'dd MMM y, HH:mm:ss':'UTC' }} UTC · v{{ event.version }} · Evidence row {{ event.ordinal + 1 }}</span>
+                    <div class="history-evidence">
+                      <button (click)="showEvidence(event)" [disabled]="busy()">View evidence for v{{ event.version }}</button>
+                      @if (event.evidenceRevision != null) {
+                        <span class="fine">{{ event.evidenceRevision }} available at that time</span>
+                      }
+                    </div>
                     @if (event.reason) { <p class="reason">{{ event.reason }}</p> }
                   </li>
                 } @empty {
@@ -188,6 +210,11 @@
                 </button>
               }
               @if (canDecide() || c.state === 'OPEN') {
+                @if (evidenceChanged()) {
+                  <div class="evidence-note" role="status">Evidence changed. Check the latest report and choose your decision again. Your notes are saved in this tab.
+                    <button (click)="showEvidence()" [disabled]="busy()">View latest evidence</button>
+                  </div>
+                }
                 <form class="decision" (ngSubmit)="submit('decisions')">
                   <fieldset [disabled]="busy() || conflict() || offline()">
                     <legend>Decision</legend>

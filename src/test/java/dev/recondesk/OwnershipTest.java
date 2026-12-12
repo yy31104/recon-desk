@@ -60,7 +60,7 @@ class OwnershipTest extends HttpTest {
     @Test
     void evidenceSelectionRejectsAmbiguousAndMissingRowsAtomically() throws Exception {
         var c = openWithTwoObservations();
-        String decision = c.decision(1, "ESCALATED");
+        String decision = json.readTree(c.decision(1, "ESCALATED")).asObject().put("evidenceRevision", 2).toString();
         for (int version = 0; version <= 1; version++) {
             String path = c.path() + (version == 0 ? "/claim" : "/decisions");
             String body = version == 0 ? c.claim() : decision;
@@ -86,7 +86,8 @@ class OwnershipTest extends HttpTest {
         assertThat(observations.at("/1/ordinal").asInt(-1)).isOne();
         assertThat(observations.at("/1/expected").asInt()).isEqualTo(2);
         expect(200, ALEX, c.path() + "/claim", withOrdinal(c.claim(), 1));
-        expect(200, ALEX, c.path() + "/decisions", withOrdinal(c.decision(1, "ESCALATED"), 0));
+        expect(200, ALEX, c.path() + "/decisions", json.readTree(withOrdinal(c.decision(1, "ESCALATED"), 0))
+            .asObject().put("evidenceRevision", 2).toString());
         var events = get(c.path() + "/history");
         assertThat(events.at("/0/ordinal").asInt(-1)).isOne();
         assertThat(events.at("/1/ordinal").asInt(-1)).isZero();
@@ -192,7 +193,13 @@ class OwnershipTest extends HttpTest {
         var history = get(c.path() + "/history");
         db.execute("ALTER TABLE case_events ADD CONSTRAINT forced_audit_failure CHECK (false) NOT VALID");
         try {
-            expect(500, ALEX, path, body);
+            var failed = sendAs(ALEX, path, body);
+            assertThat(failed.statusCode()).isEqualTo(500);
+            var incident = UUID.fromString(failed.headers().firstValue("X-Incident-Id").orElseThrow());
+            var failure = json.readTree(failed.body());
+            assertThat(failure.size()).isEqualTo(2);
+            assertThat(failure.get("code").asString()).isEqualTo("STORAGE_FAILURE");
+            assertThat(failure.get("incidentId").asString()).isEqualTo(incident.toString());
             assertThat(get(c.path())).isEqualTo(before);
             assertThat(get(c.path() + "/history")).isEqualTo(history);
             assertThat(count("case_events")).isEqualTo(version);

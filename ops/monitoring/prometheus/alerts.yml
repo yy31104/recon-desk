@@ -33,3 +33,9 @@ groups:
         for: 1m
         annotations:
           summary: A published backlog persisted for a minute. Check the consumer.
+      - alert: ReconReviewQuarantined
+        expr: |
+          recon_consumer_quarantine_open{job="recon-desk"} == 1
+          and recon_sample_up{job="recon-desk"} == 1
+        annotations:
+          summary: Review rejected Kafka records using docs/evidence/Quarantine.md.

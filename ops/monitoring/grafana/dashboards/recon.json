@@ -62,7 +62,7 @@
       "id": 4,
       "title": "Pending events",
       "type": "stat",
-      "gridPos": {"x":0,"y":4,"w":8,"h":4},
+      "gridPos": {"x":0,"y":4,"w":6,"h":4},
       "datasource": {"type":"prometheus","uid":"recon-metrics"},
       "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":1,"color":"orange"}]}},"overrides":[]},
       "targets": [
@@ -75,7 +75,7 @@
       "id": 5,
       "title": "Oldest pending",
       "type": "stat",
-      "gridPos": {"x":8,"y":4,"w":8,"h":4},
+      "gridPos": {"x":6,"y":4,"w":6,"h":4},
       "datasource": {"type":"prometheus","uid":"recon-metrics"},
       "fieldConfig": {"defaults":{"unit":"s","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":60,"color":"orange"}]}},"overrides":[]},
       "targets": [
@@ -87,7 +87,7 @@
       "id": 6,
       "title": "Awaiting projection",
       "type": "stat",
-      "gridPos": {"x":16,"y":4,"w":8,"h":4},
+      "gridPos": {"x":12,"y":4,"w":6,"h":4},
       "datasource": {"type":"prometheus","uid":"recon-metrics"},
       "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":1,"color":"orange"}]}},"overrides":[]},
       "targets": [
@@ -95,6 +95,19 @@
       ],
       "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"},
       "description": "Published versions newer than the case projection. This measures application progress independently of Kafka offsets."
+    },
+    {
+      "id": 12,
+      "title": "Open quarantine",
+      "type": "stat",
+      "gridPos": {"x":18,"y":4,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":1,"color":"red"}]}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_consumer_quarantine_open{job=\"recon-desk\"}","legendFormat":"Quarantine","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"},
+      "description": "1 means one or more rejected records need review. Check DB sample health and the quarantine runbook."
     },
     {
       "id": 7,

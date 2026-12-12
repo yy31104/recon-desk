@@ -31,6 +31,7 @@ export interface Queue {
 export interface Observation {
   reportId: string;
   ordinal: number;
+  sourceIndex: number | null;
   digest: string;
   matcherRevision: string;
   businessDate: string;
@@ -44,6 +45,9 @@ export interface Observation {
 export interface Detail {
   investigation: CaseSummary;
   observations: Observation[];
+  evidenceRevision: number;
+  nextCursor?: string;
+  focused?: Observation;
 }
 
 export interface ReviewEvent {
@@ -54,17 +58,18 @@ export interface ReviewEvent {
   reportId: string;
   ordinal: number;
   occurredAt: string;
+  evidenceRevision: number | null;
 }
 
 export class RequestFailure extends Error {
-  constructor(readonly status: number) {
+  constructor(readonly status: number, readonly incident?: string | null) {
     super('HTTP ' + status);
   }
 }
 
 export async function read<T>(url: string): Promise<T> {
   const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new RequestFailure(response.status);
+  if (!response.ok) throw new RequestFailure(response.status, response.headers.get('X-Incident-Id'));
   return response.json();
 }
 
@@ -75,5 +80,5 @@ export async function post(url: string, data?: object): Promise<void> {
   const headers = new Headers({ [headerName]: token });
   if (typeof body === 'string') headers.set('Content-Type', 'application/json');
   const response = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new RequestFailure(response.status);
+  if (!response.ok) throw new RequestFailure(response.status, response.headers.get('X-Incident-Id'));
 }

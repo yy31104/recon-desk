@@ -167,10 +167,10 @@ test('two reviewers see conflicts, keep drafts and verify the committed history'
     await alex.getByRole('radio', { name: 'Escalate' }).check();
     await reasonField(alex).fill(reason);
     await submit(alex, 'Record decision', path + '/decisions', 200,
-      { reportId, ordinal, version: 1, decision: 'ESCALATED', reason });
+      { reportId, ordinal, version: 1, evidenceRevision: 1, decision: 'ESCALATED', reason });
     await expect(alex.getByTestId('case-state')).toHaveText('Escalated');
     await submit(stale, 'Record decision', path + '/decisions', 409,
-      { reportId, ordinal, version: 1, decision: 'RESOLVED', reason: otherDraft });
+      { reportId, ordinal, version: 1, evidenceRevision: 1, decision: 'RESOLVED', reason: otherDraft });
     await refreshAfterConflict(stale, otherDraft, 'Escalated');
 
     await alex.reload();
@@ -252,4 +252,120 @@ test('independent queue pages preserve the selected draft across imports', async
   await expect(reasonField(page)).toHaveValue(draft);
   await button(page, 'Back to newest').click();
   await expect(reasonField(page)).toHaveValue('');
+});
+
+test('a late import blocks the decision and keeps off-page evidence and notes intact', async ({ browser, page, baseURL }) => {
+  const other = await browser.newContext({ baseURL });
+  try {
+    const importer = await other.newPage();
+    await signIn(importer, 'reviewer-alex');
+    const { headerName, token } = await read(importer, '/csrf');
+    const fixture = JSON.parse(readFileSync(
+      resolve(test.info().config.rootDir, '../../fixtures/ledgerops/provider_ahead.json'), 'utf8'));
+    const issue = { ...fixture.issues[0], object_id: 'late-evidence' };
+    const upload = async (version: number, counts: number[]) => {
+      const data = { ...fixture, statement_version: version, inputs: { ...fixture.inputs, statement_version: version },
+        issues: counts.map(expected => ({ ...issue, expected })) };
+      const response = await importer.request.post('/reports', { headers: { [headerName]: token }, data });
+      expect(response.status()).toBe(201);
+      return (await response.json()).id;
+    };
+    const reportId = await upload(1, Array.from({ length: 30 }, (_, i) => i + 1));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, 'reviewer-sam');
+    const path = '/cases/' + (await read(page, '/cases')).cases[0].id;
+    // Identity is available before the three queue/history/detail reads finish.
+    await expect(page.getByTestId('source')).toHaveAttribute('href', '/reports/' + reportId, { timeout: 15_000 });
+    const select = page.getByRole('combobox');
+    const expected = page.getByTestId('expected');
+    await expect(select.locator('option')).toHaveCount(25);
+    await page.getByRole('radio', { name: 'Resolve' }).check();
+    await button(page, 'Next evidence').press('Enter');
+    await expect(expected).toHaveText('26');
+    await expect(select.locator('option')).toHaveCount(5);
+    await select.selectOption({ index: 4 });
+    await expect(expected).toHaveText('30');
+    await page.getByText('Report provenance').click();
+    await expect(page.getByText('issues[29]', { exact: true })).toBeVisible();
+    const reason = 'Investigate the last row of the first statement.';
+    await reasonField(page).fill(reason);
+    await page.getByRole('radio', { name: 'Escalate' }).check();
+    const evidence = { reportId, ordinal: 29 };
+    await submit(page, 'Claim case', path + '/claim', 200, { ...evidence, version: 0 });
+    await expect(page.getByText(/Pinned from another page/)).toBeVisible();
+    const decision = { ...evidence, version: 1, decision: 'ESCALATED', reason };
+    await upload(2, [77]);
+    await submit(page, 'Record decision', path + '/decisions', 409, { ...decision, evidenceRevision: 30 });
+    await expect(page.getByRole('alert')).toBeFocused();
+    expect(await read(page, path + '/history')).toHaveLength(1);
+    await button(page, 'Refresh case').click();
+    await expect(page.getByText(/Evidence changed/)).toBeVisible();
+    await expect(reasonField(page)).toHaveValue(reason);
+    await expect(expected).toHaveText('30');
+    await expect(button(page, 'Record decision')).toBeDisabled();
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+    await button(page, 'View latest evidence').click();
+    await expect(expected).toHaveText('77');
+    await expect(reasonField(page)).toHaveValue('');
+    await select.selectOption({ index: 1 });
+    await expect(expected).toHaveText('1');
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+    await button(page, 'View evidence for v1').click();
+    await expect(expected).toHaveText('30');
+    await expect(reasonField(page)).toHaveValue(reason);
+    await page.getByRole('radio', { name: 'Escalate' }).check();
+    await submit(page, 'Record decision', path + '/decisions', 200, { ...decision, evidenceRevision: 31 });
+    await expect(page.getByTestId('case-state')).toHaveText('Escalated');
+    await upload(3, [88]);
+    await page.reload();
+    await expect(page.getByText(/New evidence arrived after the decision/)).toBeVisible();
+    await expect(expected).toHaveText('30');
+    await expect(select.locator('option')).toHaveCount(26);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await read(page, path + '/history')).toEqual([
+      expect.objectContaining({ ...evidence, version: 1, evidenceRevision: 30 }),
+      expect.objectContaining({ ...evidence, reason, state: 'ESCALATED', version: 2, evidenceRevision: 31 }),
+    ]);
+    await button(page, 'View latest evidence').click();
+    await expect(expected).toHaveText('88');
+    await button(page, 'View evidence for v2').click();
+    await expect(expected).toHaveText('30');
+  } finally {
+    await other.close();
+  }
+});
+
+test('a lost response after commit is reconciled by reading history without a second write', async ({ page }) => {
+  await signIn(page, 'reviewer-alex');
+  const data = JSON.parse(readFileSync(
+    resolve(test.info().config.rootDir, '../../fixtures/ledgerops/provider_ahead.json'), 'utf8'));
+  data.issues[0].object_id = 'uncertain-commit';
+  const { headerName, token } = await read(page, '/csrf');
+  const receipt = await page.request.post('/reports', { headers: { [headerName]: token }, data });
+  expect(receipt.status()).toBe(201);
+  const { id: reportId } = await receipt.json();
+  await page.reload();
+  await expect(page.getByTestId('case-state')).toHaveText('Open');
+  const path = '/cases/' + (await read(page, '/cases')).cases[0].id;
+  await submit(page, 'Claim case', path + '/claim', 200, { version: 0, reportId, ordinal: 0 });
+  await expect(page.getByTestId('case-state')).toHaveText('Claimed');
+  const note = 'One review even if the successful response is lost.';
+  await reasonField(page).fill(note);
+  await page.getByRole('radio', { name: 'Escalate' }).check();
+  const writes: number[] = [];
+  await page.route('**' + path + '/decisions', async route => {
+    const response = await route.fetch();
+    writes.push(response.status());
+    await route.abort('failed');
+  });
+  await button(page, 'Record decision').click();
+  await expect(page.getByRole('alert')).toContainText('Connection lost');
+  await expect(button(page, 'Record decision')).toBeDisabled();
+  await expect(reasonField(page)).toHaveValue(note);
+  await button(page, 'Retry').click();
+  await expect(page.getByTestId('case-state')).toHaveText('Escalated');
+  await expect(page.getByTestId('history')).toContainText(note);
+  await expect(reasonField(page)).toHaveCount(0);
+  expect(writes).toEqual([200]);
+  expect(await read(page, path + '/history')).toHaveLength(2);
 });
