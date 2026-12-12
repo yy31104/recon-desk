@@ -1,0 +1,172 @@
+import { Component, ElementRef, afterNextRender, computed, inject, Injector, signal, viewChild } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { CaseSummary, Decision, Detail, Operator, Queue, ReviewEvent, RequestFailure, post, read } from './api';
+
+interface Draft { reason: string; decision: Decision }
+
+@Component({
+  selector: 'recon-app',
+  imports: [DatePipe, FormsModule],
+  templateUrl: './app.html'
+})
+class App {
+  private readonly injector = inject(Injector);
+  private readonly notice = viewChild<ElementRef<HTMLElement>>('notice');
+  readonly user = signal<Operator | null>(null);
+  readonly busy = signal(false);
+  readonly initializing = signal(true);
+  readonly message = signal('');
+  readonly conflict = signal(false);
+  readonly offline = signal(false);
+  readonly queue = signal<Queue>({ cases: [], pending: [] });
+  readonly detail = signal<Detail | null>(null);
+  readonly events = signal<ReviewEvent[]>([]);
+  readonly current = computed(() => this.detail()?.investigation);
+  readonly evidenceIndex = signal(0);
+  readonly evidence = computed(() => this.detail()?.observations[this.evidenceIndex()]);
+  readonly reviewer = computed(() => this.user()?.role === 'REVIEWER');
+  readonly canDecide = computed(() => this.current()?.state === 'CLAIMED'
+    && this.current()?.owner === this.user()?.username && this.reviewer());
+  readonly drafts = new Map<string, Draft>();
+  draft: Draft = { reason: '', decision: 'RESOLVED' };
+  username = '';
+  password = '';
+
+  constructor() {
+    void this.session();
+  }
+
+  private clearSession() {
+    this.user.set(null);
+    this.detail.set(null);
+    this.queue.set({ cases: [], pending: [] });
+    this.events.set([]);
+    this.drafts.clear();
+    this.draft = { reason: '', decision: 'RESOLVED' };
+    this.password = '';
+  }
+
+  private async run(task: () => Promise<void>, login = false) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.message.set('');
+    this.offline.set(false);
+    try {
+      await task();
+    } catch (error) {
+      const status = error instanceof RequestFailure ? error.status : 0;
+      if (status === 409) {
+        this.conflict.set(true);
+        this.message.set('This case changed. Refresh to see the current owner. Your draft is still here.');
+      } else if (status === 401) {
+        this.clearSession();
+        if (!this.initializing()) {
+          this.message.set(login ? 'Check your username and password.' : 'Your session expired. Sign in again.');
+        }
+      } else if (status === 403) {
+        this.message.set('Access denied. Check your account or sign in again.');
+      } else if (status === 400) {
+        this.message.set('Check your decision, reason and evidence before submitting.');
+      } else {
+        this.offline.set(true);
+        this.message.set(status ? 'The server could not complete this request. Refresh to check the saved state.'
+          : 'Connection lost. Reconnect and refresh to check the saved state.');
+      }
+      if (this.message()) {
+        afterNextRender(() => this.notice()?.nativeElement.focus(), { injector: this.injector });
+      }
+    } finally {
+      this.busy.set(false);
+      this.initializing.set(false);
+    }
+  }
+
+  session() {
+    return this.run(async () => {
+      this.user.set(await read<Operator>('/me'));
+      await this.load();
+    });
+  }
+
+  signIn() {
+    return this.run(async () => {
+      const credentials = new URLSearchParams({ username: this.username.trim(), password: this.password });
+      this.password = '';
+      await post('/login', credentials);
+      this.user.set(await read<Operator>('/me'));
+      await this.load();
+    }, true);
+  }
+
+  signOut() {
+    return this.run(async () => {
+      await post('/logout');
+      this.clearSession();
+      this.username = '';
+      this.conflict.set(false);
+    });
+  }
+
+  refresh(id = this.current()?.id) {
+    return this.run(() => this.load(id));
+  }
+
+  private async load(id?: string) {
+    const queue = await read<Queue>('/cases');
+    const selected = queue.cases.find(item => item.id === id) ?? queue.cases[0];
+    if (!selected) {
+      this.detail.set(null);
+      this.events.set([]);
+    } else {
+      const path = '/cases/' + selected.id;
+      const detail = await read<Detail>(path);
+      const events = await read<ReviewEvent[]>(path + '/history');
+      if (events.length !== detail.investigation.version) throw new RequestFailure(409);
+      const previous = this.evidence()?.reportId;
+      this.evidenceIndex.set(Math.max(0, detail.observations.findIndex(o => o.reportId === previous)));
+      this.detail.set(detail);
+      this.events.set(events);
+      queue.cases = queue.cases.map(item => item.id === selected.id ? detail.investigation : item);
+      this.draft = this.drafts.get(selected.id) ?? { reason: '', decision: 'RESOLVED' };
+      this.drafts.set(selected.id, this.draft);
+    }
+    this.queue.set(queue);
+    this.conflict.set(false);
+  }
+
+  submit(action: 'claim' | 'decisions') {
+    const item = this.current();
+    const evidence = this.evidence();
+    if (!item || !evidence || this.conflict() || this.offline() || !this.reviewer()) return;
+    if (action === 'decisions' && (!this.canDecide() || !this.draft.reason.trim())) return;
+    const body = { version: item.version, reportId: evidence.reportId,
+      ...(action === 'decisions' ? this.draft : {}) };
+    return this.run(async () => {
+      await post('/cases/' + item.id + '/' + action, body);
+      if (action === 'decisions') this.drafts.delete(item.id);
+      await this.load(item.id);
+    });
+  }
+
+  title(item: CaseSummary): string {
+    if (item.category === 'MISSING_INTERNAL' && item.field === 'journal_count') return 'Missing internal entry';
+    if (item.category === 'TIMING_ONLY') return 'Settlement timing difference';
+    return this.words(item.category);
+  }
+
+  words(value: string) {
+    return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase().replaceAll('_', ' ');
+  }
+
+  display(value: unknown) {
+    return value === null ? 'null' : typeof value === 'string' ? value : JSON.stringify(value);
+  }
+
+  initials(username: string) {
+    return username.split('-').at(-1)!.slice(0, 1).toUpperCase();
+  }
+}
+
+bootstrapApplication(App).catch(error => console.error(error));

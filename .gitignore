@@ -1,0 +1,13 @@
+/target/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/
+web/node_modules/
+web/.angular/
+web/dist/
+web/playwright-report/
+web/test-results/

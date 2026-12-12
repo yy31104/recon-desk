@@ -1,0 +1,209 @@
+<header>
+  <div class="top">
+    <div class="brand"><i class="ti ti-layers-intersect" aria-hidden="true"></i> Recon Desk</div>
+    <div class="environment">Synthetic workspace</div>
+    @if (user(); as u) {
+      <div class="identity"><b>{{ initials(u.username) }}</b>{{ u.username }}</div>
+      <button class="signout" aria-label="Sign out" (click)="signOut()" [disabled]="busy()">
+        <i class="ti ti-logout" aria-hidden="true"></i><span>Sign out</span>
+      </button>
+    }
+  </div>
+</header>
+@if (busy()) {
+  <div class="loading" role="status">Loading</div>
+}
+@if (message()) {
+  <div #notice class="notice" role="alert" tabindex="-1">
+    <i class="ti ti-alert-circle" aria-hidden="true"></i>
+    <span>{{ message() }}</span>
+    @if (offline()) {
+      <button (click)="user() ? refresh() : session()" [disabled]="busy()">Retry</button>
+    } @else if (conflict()) {
+      <button (click)="refresh()" [disabled]="busy()">Refresh case</button>
+    }
+  </div>
+}
+
+@if (initializing()) {
+  <div class="skeleton"></div>
+} @else if (!user()) {
+  <main class="welcome">
+    <form class="login" (ngSubmit)="signIn()">
+      <i class="ti ti-layers-intersect mark" aria-hidden="true"></i>
+      <h1>Sign in to Recon Desk</h1>
+      <p>Review synthetic payment discrepancies and record investigation decisions.</p>
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required [(ngModel)]="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required [(ngModel)]="password">
+      <button class="primary" [disabled]="busy() || !username.trim() || !password">Sign in <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+    </form>
+  </main>
+} @else {
+  <div class="shell" [attr.aria-busy]="busy()">
+    <aside aria-label="Review queue">
+      <div class="queuehead line">
+        <h2>Case queue <span class="count">{{ queue().cases.length }}</span></h2>
+        <button class="icon" title="Refresh queue" aria-label="Refresh queue" (click)="refresh()" [disabled]="busy()">
+          <i class="ti ti-refresh" aria-hidden="true"></i>
+        </button>
+      </div>
+      <nav aria-label="Cases">
+        @for (item of queue().cases; track item.id) {
+          <button data-testid="case-row" class="row" [attr.aria-current]="current()?.id === item.id ? 'true' : null"
+                  (click)="refresh(item.id)" [disabled]="busy()">
+            <span class="line"><code>#{{ item.id.slice(0, 8) }}</code>
+              <span class="badge" [attr.data-state]="item.state">{{ words(item.state) }}</span>
+            </span>
+            <strong>{{ title(item) }}</strong>
+            <span class="fine">{{ words(item.field) }}</span>
+          </button>
+        } @empty {
+          <p class="muted">No cases in this workspace.</p>
+        }
+      </nav>
+      @if (queue().pending.length) {
+        <section class="pending" data-testid="pending">
+          <h3><i class="ti ti-clock-hour-4" aria-hidden="true"></i> Pending settlement
+            <span class="count">{{ queue().pending.length }}</span></h3>
+          <p>Each listed report contains a payment with no settlement assignment.</p>
+          @for (key of queue().pending; track key.reportId + key.providerKey) {
+            <a [href]="'/reports/' + key.reportId" target="_blank" rel="noopener" [title]="key.providerKey">
+              <span>{{ key.businessDate | date:'dd MMM y' }} · <code>…{{ key.providerKey.slice(-8) }}</code></span>
+              <i class="ti ti-external-link" aria-hidden="true"></i>
+            </a>
+          }
+        </section>
+      }
+    </aside>
+    @if (current(); as c) {
+      <main class="work">
+        <div class="casehead">
+          <div class="meta"><code>CASE #{{ c.id.slice(0, 8) }}</code>
+            <span data-testid="case-state" class="badge" [attr.data-state]="c.state">{{ words(c.state) }}</span>
+          </div>
+          <h1>{{ title(c) }}</h1>
+          @if (c.category === 'MISSING_INTERNAL' && c.field === 'journal_count') {
+            <p>The report found fewer journal entries in the ledger export than expected.</p>
+          } @else if (c.category === 'TIMING_ONLY') {
+            <p>The economic fields match. Posting and settlement fall in different business windows.</p>
+          }
+        </div>
+
+        <div class="columns">
+          <div class="facts">
+            @if (evidence(); as obs) {
+              <section class="panel">
+                <div class="line">
+                  <h2><i class="ti ti-file-search" aria-hidden="true"></i> Evidence</h2>
+                  <a data-testid="source" [href]="'/reports/' + obs.reportId" target="_blank" rel="noopener">
+                    Source JSON <i class="ti ti-external-link" aria-hidden="true"></i>
+                  </a>
+                </div>
+                @if (detail()!.observations.length > 1) {
+                  <label for="observation">Evidence for this review</label>
+                  <select id="observation" [ngModel]="evidenceIndex()" (ngModelChange)="evidenceIndex.set($event)" [disabled]="busy()">
+                    @for (entry of detail()!.observations; track $index) {
+                      <option [ngValue]="$index">{{ entry.businessDate }} · Statement {{ entry.statementVersion }} · {{ entry.digest.slice(0, 8) }} · {{ $index + 1 }}</option>
+                    }
+                  </select>
+                }
+                <h3 class="field">{{ words(c.field) }}</h3>
+                <div class="compare" [class.long]="display(obs.expected).length > 8 || display(obs.actual).length > 8">
+                  <div><span>Expected</span><strong data-testid="expected">{{ display(obs.expected) }}</strong></div>
+                  <div class="actual"><span>Observed</span><strong data-testid="actual">{{ display(obs.actual) }}</strong></div>
+                </div>
+                <dl>
+                  <dt>Category</dt><dd><code>{{ c.category }}</code></dd>
+                  <dt>Scope</dt><dd>{{ c.windowDate ? 'Settlement window' : 'Inventory' }}</dd>
+                  <dt>Business date</dt><dd>{{ obs.businessDate | date:'dd MMM y' }}</dd>
+                  <dt>Object ID</dt><dd><code>{{ c.objectId }}</code></dd>
+                </dl>
+                <details>
+                  <summary>Report provenance</summary>
+                  <dl>
+                    <dt>Statement</dt><dd>Version {{ obs.statementVersion }}</dd>
+                    <dt>Imported</dt><dd>{{ obs.importedAt | date:'dd MMM y, HH:mm:ss':'UTC' }} UTC</dd>
+                    <dt>Provider</dt><dd><code>{{ c.provider }}</code></dd>
+                    <dt>Report ID</dt><dd><code>{{ obs.reportId }}</code></dd>
+                    <dt>SHA-256</dt><dd><code>{{ obs.digest }}</code></dd>
+                    <dt>Matcher</dt><dd><code>{{ obs.matcherRevision }}</code></dd>
+                    @for (ref of obs.refs; track $index) { <dt>Reference</dt><dd><code>{{ ref }}</code></dd> }
+                  </dl>
+                </details>
+              </section>
+            }
+            <section class="panel history" data-testid="history">
+              <h2><i class="ti ti-history" aria-hidden="true"></i> Review history</h2>
+              <ol>
+                @for (event of events(); track event.version) {
+                  <li>
+                    <div class="line">
+                      <strong>{{ words(event.state) }} by {{ event.actor }}</strong>
+                      <a [href]="'/reports/' + event.reportId" target="_blank" rel="noopener">Report <i class="ti ti-external-link" aria-hidden="true"></i></a>
+                    </div>
+                    <span class="fine">{{ event.occurredAt | date:'dd MMM y, HH:mm:ss':'UTC' }} UTC · v{{ event.version }}</span>
+                    @if (event.reason) { <p class="reason">{{ event.reason }}</p> }
+                  </li>
+                } @empty {
+                  <p>No review actions yet.</p>
+                }
+              </ol>
+            </section>
+          </div>
+
+          <section class="panel review">
+            <div class="line">
+              <h2><i class="ti ti-user-check" aria-hidden="true"></i> Review</h2>
+              <code class="version">v{{ c.version }}</code>
+            </div>
+            <div class="line ownership"><span>Owner</span><strong data-testid="case-owner">{{ c.owner || 'Unassigned' }}</strong></div>
+            @if (!reviewer()) {
+              <p class="note">Read-only access. You can inspect evidence and review history.</p>
+            } @else {
+              @if (c.state === 'OPEN') {
+                <button class="primary" (click)="submit('claim')" [disabled]="busy() || conflict() || offline()">
+                  <i class="ti ti-hand-click" aria-hidden="true"></i> Claim case
+                </button>
+              }
+              @if (canDecide() || c.state === 'OPEN') {
+                <form class="decision" (ngSubmit)="submit('decisions')">
+                  <fieldset [disabled]="busy() || conflict() || offline()">
+                    <legend>Decision</legend>
+                    <div class="options">
+                      <label><input type="radio" name="decision" value="RESOLVED" [(ngModel)]="draft.decision"> Resolve</label>
+                      <label><input type="radio" name="decision" value="ESCALATED" [(ngModel)]="draft.decision"> Escalate</label>
+                    </div>
+                  </fieldset>
+                  <label for="reason" class="line"><span>Decision reason</span><small aria-hidden="true">{{ draft.reason.length }}/1000</small></label>
+                  <textarea id="reason" name="reason" maxlength="1000" required rows="4" placeholder="What did you find in the evidence?"
+                            [readOnly]="busy()" [(ngModel)]="draft.reason"></textarea>
+                  @if (canDecide()) {
+                    <button class="primary" [disabled]="busy() || conflict() || offline() || !draft.reason.trim()">Record decision</button>
+                  } @else {
+                    <p class="fine">You can draft a reason before claiming.</p>
+                  }
+                </form>
+              } @else {
+                <p class="note">{{ c.state === 'CLAIMED' ? 'Only the owner can record a decision.' : 'Review complete. The decision is in the history.' }}</p>
+                @if (draft.reason) {
+                  <label for="draft">Decision reason</label>
+                  <textarea id="draft" rows="4" readonly [value]="draft.reason"></textarea>
+                  <p class="fine">Unsaved draft. Copy it before leaving this page.</p>
+                }
+              }
+            }
+            <footer><i class="ti ti-lock" aria-hidden="true"></i> Decisions leave the ledger unchanged.</footer>
+          </section>
+        </div>
+      </main>
+    } @else if (!busy() && !offline()) {
+      <main class="empty"><i class="ti ti-inbox" aria-hidden="true"></i><h1>No review cases</h1>
+        <p>Imported discrepancies will appear here. Settlement status is tracked separately.</p>
+      </main>
+    } @else {
+      <div class="skeleton"></div>
+    }
+  </div>
+}

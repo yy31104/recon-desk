@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: recon
+      POSTGRES_USER: recon
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run ./demo.sh up}
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "recon", "-d", "recon"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${RECON_PORT:-18080}:8080"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/recon
+      SPRING_DATASOURCE_USERNAME: recon
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Run ./demo.sh up}
+      ALEX_PASSWORD: ${ALEX_PASSWORD:?Run ./demo.sh up}
+      SAM_PASSWORD: ${SAM_PASSWORD:?Run ./demo.sh up}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?Run ./demo.sh up}
+      OTHER_PASSWORD: ${OTHER_PASSWORD:?Run ./demo.sh up}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--noproxy", "*", "-o", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  data:

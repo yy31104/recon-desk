@@ -1,0 +1,9 @@
+#!/bin/sh
+# Regenerate the build manifest on stdout. Run from the project root.
+set -eu
+export LC_ALL=C
+find .dockerignore .github .gitignore .mvn Dockerfile compose.yaml demo.sh fixtures mvnw mvnw.cmd pom.xml \
+     src web/angular.json web/package.json web/package-lock.json web/playwright.config.ts web/tsconfig*.json \
+     web/e2e web/src -type f ! -name '.DS_Store' | sort | while IFS= read -r file; do
+    shasum -a 256 "$file"
+done

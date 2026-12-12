@@ -1,0 +1,10 @@
+Verified GET /cases and /history ESCALATED reviewer-alex 2 events, SHA256 77039ef776e4b5feab8ab01366591b9b3fee71feea14df804af605e31d9ad7e7
+MISSING_INTERNAL|INVENTORY|reviewer-alex|ESCALATED|2
+2|1|1
+1|CLAIMED|reviewer-alex||abe659d8-47ea-47b3-851e-ccc55469085c|2026-12-12 00:08:07.717459+00
+2|ESCALATED|reviewer-alex|Provider reports a payout but the journal entry is missing.|abe659d8-47ea-47b3-851e-ccc55469085c|2026-12-12 00:08:08.152463+00
+Same database and event rows after restart
+provider_ahead already imported (200)
+unassigned already imported (200)
+Replay retained terminal state and audit rows
+Verified GET /cases and /history ESCALATED reviewer-alex 2 events, SHA256 77039ef776e4b5feab8ab01366591b9b3fee71feea14df804af605e31d9ad7e7

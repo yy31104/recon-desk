@@ -1,0 +1,193 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseEnv } from 'node:util';
+import { expect, test, type Page } from '@playwright/test';
+
+const credentials = {
+  'reviewer-alex': 'ALEX_PASSWORD',
+  'reviewer-sam': 'SAM_PASSWORD',
+  'reviewer-other': 'OTHER_PASSWORD',
+  viewer: 'VIEWER_PASSWORD',
+};
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const reasonField = (page: Page) => page.getByLabel('Decision reason');
+
+async function read(page: Page, path: string) {
+  const response = await page.request.get(path);
+  expect(response.status(), path).toBe(200);
+  return response.json();
+}
+
+async function signIn(page: Page, username: keyof typeof credentials) {
+  const key = credentials[username];
+  const file = resolve(test.info().config.rootDir, '../../.env');
+  const password = parseEnv(readFileSync(file, 'utf8'))[key];
+  if (!password) throw new Error('Missing local credential ' + key);
+  await page.goto('/');
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password').fill(password);
+  const [response, identity] = await Promise.all([
+    page.waitForResponse('**/login'),
+    page.waitForResponse('**/me'),
+    button(page, 'Sign in').click(),
+  ]);
+  expect(response.status()).toBe(204);
+  expect(identity.status()).toBe(200);
+  expect((await read(page, '/me')).username).toBe(username);
+}
+
+async function submit(page: Page, name: string, path: string, status: number, body: object) {
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === path),
+    button(page, name).click(),
+  ]);
+  expect(response.status(), name).toBe(status);
+  expect(response.request().postDataJSON()).toEqual(body);
+}
+
+async function refreshAfterConflict(page: Page, draft: string, state: string) {
+  await expect(page.getByRole('alert')).toContainText(/changed/i);
+  await expect(page.getByRole('alert')).toBeFocused();
+  await expect(reasonField(page)).toHaveValue(draft);
+  await button(page, 'Refresh case').click();
+  await expect(page.getByTestId('case-state')).toHaveText(state);
+  await expect(page.getByTestId('case-owner')).toContainText('reviewer-alex');
+  await expect(reasonField(page)).toHaveValue(draft);
+  await expect(reasonField(page)).not.toBeEditable();
+  await expect(button(page, 'Record decision')).toHaveCount(0);
+}
+
+test('anonymous requests are rejected and a separate workspace has an empty queue', async ({ page }) => {
+  expect((await page.request.get('/cases')).status()).toBe(401);
+  await signIn(page, 'reviewer-other');
+  await expect(page.getByText('No review cases')).toBeVisible();
+  await expect(page.getByTestId('case-row')).toHaveCount(0);
+  expect(await read(page, '/cases')).toEqual({ cases: [], pending: [] });
+});
+
+test('a failed queue read can be retried from the keyboard', async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route('**/cases', async route => {
+    await gate.promise;
+    await route.abort('failed');
+  }, { times: 1 });
+  try {
+    await signIn(page, 'viewer');
+    await expect(page.getByRole('status').filter({ hasText: /loading/i })).toBeVisible();
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByText('Connection lost')).toBeVisible();
+  const retry = button(page, 'Retry');
+  await retry.focus();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('case-row')).toHaveCount(1);
+  await expect(page.getByTestId('case-state')).toBeVisible();
+});
+
+test('a viewer can follow both evidence links but cannot change the case', async ({ page }) => {
+  await signIn(page, 'viewer');
+  const { cases, pending } = await read(page, '/cases');
+  expect(cases).toHaveLength(1);
+  expect(pending).toHaveLength(1);
+  const path = '/cases/' + cases[0].id;
+  const before = await read(page, path);
+  const { reportId } = before.observations[0];
+  await expect(page.getByTestId('source')).toHaveAttribute('href', '/reports/' + reportId);
+  const source = await read(page, '/reports/' + reportId);
+  expect(source.issues[0]).toMatchObject({ category: 'MISSING_INTERNAL', expected: 1, actual: 0 });
+  await expect(page.getByTestId('expected')).toHaveText('1');
+  await expect(page.getByTestId('actual')).toHaveText('0');
+
+  const panel = page.getByTestId('pending');
+  const pendingPath = '/reports/' + pending[0].reportId;
+  await expect(panel).toContainText(/pending settlement/i);
+  await expect(panel.getByRole('link')).toHaveAttribute('href', pendingPath);
+  expect(await read(page, pendingPath)).toMatchObject({
+    issues: [], unsettled_provider_keys: [pending[0].providerKey], settlement_complete: false, reconciled: false,
+  });
+
+  await expect(button(page, 'Claim case')).toHaveCount(0);
+  await expect(button(page, 'Record decision')).toHaveCount(0);
+  const { headerName, token } = await read(page, '/csrf');
+  const headers = { [headerName]: token };
+  const data = { version: cases[0].version, reportId };
+  const claim = await page.request.post(path + '/claim', { headers, data });
+  const decision = await page.request.post(path + '/decisions', {
+    headers, data: { ...data, decision: 'RESOLVED', reason: 'Viewer must be denied.' },
+  });
+  expect([claim.status(), decision.status()]).toEqual([403, 403]);
+  expect(await read(page, path)).toEqual(before);
+  expect(await read(page, path + '/history')).toEqual([]);
+  // The same CSRF token succeeds for a write this role is allowed to perform.
+  expect((await page.request.post('/logout', { headers })).status()).toBe(204);
+  expect((await page.request.get('/me')).status()).toBe(401);
+});
+
+test('two reviewers see conflicts, keep drafts and verify the committed history', async ({ browser, page: alex, baseURL }) => {
+  const samContext = await browser.newContext({ baseURL });
+  try {
+    const sam = await samContext.newPage();
+    await Promise.all([signIn(alex, 'reviewer-alex'), signIn(sam, 'reviewer-sam')]);
+    for (const page of [alex, sam]) {
+      await expect(page.getByTestId('case-row')).toHaveCount(1);
+      await expect(page.getByTestId('case-state')).toHaveText('Open');
+    }
+    const { cases } = await read(alex, '/cases');
+    const path = '/cases/' + cases[0].id;
+    const { reportId } = (await read(alex, path)).observations[0];
+    const claim = { reportId, version: 0 };
+    const draft = 'Check the provider statement before deciding.';
+    await reasonField(sam).fill(draft);
+    await submit(alex, 'Claim case', path + '/claim', 200, claim);
+    await expect(alex.getByTestId('case-state')).toHaveText('Claimed');
+    await submit(sam, 'Claim case', path + '/claim', 409, claim);
+    await refreshAfterConflict(sam, draft, 'Claimed');
+
+    // A second tab in the owner's session also holds version 1 while Alex decides.
+    const stale = await alex.context().newPage();
+    await stale.goto('/');
+    await expect(stale.getByTestId('case-state')).toHaveText('Claimed');
+    const otherDraft = 'Review the posting time.';
+    await reasonField(stale).fill(otherDraft);
+    const versions: number[] = [];
+    stale.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === path + '/decisions') {
+        versions.push(request.postDataJSON().version);
+      }
+    });
+
+    const reason = 'Provider reports a payout but the journal entry is missing.';
+    await alex.getByRole('radio', { name: 'Escalate' }).check();
+    await reasonField(alex).fill(reason);
+    await submit(alex, 'Record decision', path + '/decisions', 200,
+      { reportId, version: 1, decision: 'ESCALATED', reason });
+    await expect(alex.getByTestId('case-state')).toHaveText('Escalated');
+    await submit(stale, 'Record decision', path + '/decisions', 409,
+      { reportId, version: 1, decision: 'RESOLVED', reason: otherDraft });
+    await refreshAfterConflict(stale, otherDraft, 'Escalated');
+
+    await alex.reload();
+    await expect(alex.getByTestId('case-state')).toHaveText('Escalated');
+    await expect(alex.getByTestId('case-owner')).toContainText('reviewer-alex');
+    const history = alex.getByTestId('history');
+    await expect(history.getByRole('listitem')).toHaveCount(2);
+    await expect(history.getByRole('listitem')).toContainText([
+      'Claimed by reviewer-alex', 'Escalated by reviewer-alex',
+    ]);
+    await expect(history).toContainText(reason);
+    expect((await read(sam, path)).investigation).toMatchObject({
+      state: 'ESCALATED', version: 2, owner: 'reviewer-alex',
+    });
+    const author = { actor: 'reviewer-alex', reportId };
+    expect(await read(sam, path + '/history')).toEqual([
+      expect.objectContaining({ ...author, version: 1, state: 'CLAIMED', reason: null }),
+      expect.objectContaining({ ...author, version: 2, state: 'ESCALATED', reason }),
+    ]);
+    expect(versions, 'Stale decisions must never retry on refresh').toEqual([1]);
+  } finally {
+    await samContext.close();
+  }
+});

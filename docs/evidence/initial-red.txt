@@ -1,0 +1,38 @@
+[ERROR] Tests run: 4, Failures: 4, Errors: 0, Skipped: 0, Time elapsed: 10.28 s <<< FAILURE! -- in dev.recondesk.ImportTest
+[ERROR] dev.recondesk.ImportTest.duplicateRaceAndLaterEvidence -- Time elapsed: 0.122 s <<< FAILURE!
+java.lang.AssertionError: 
+
+Expecting actual:
+  [404, 404]
+to contain exactly in any order:
+  [201, 200]
+elements not found:
+  [201, 200]
+and elements not expected:
+  [404, 404]
+
+	at dev.recondesk.ImportTest.duplicateRaceAndLaterEvidence(ImportTest.java:44)
+
+[ERROR] dev.recondesk.ImportTest.observationFailureRollsBackEarlierWrites -- Time elapsed: 0.012 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 
+
+expected: 500
+ but was: 404
+	at dev.recondesk.ImportTest.observationFailureRollsBackEarlierWrites(ImportTest.java:82)
+
+[ERROR] dev.recondesk.ImportTest.fourOriginalReports -- Time elapsed: 0.005 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 
+[same_day] 
+expected: 201
+ but was: 404
+	at dev.recondesk.ImportTest.fourOriginalReports(ImportTest.java:16)
+
+[ERROR] dev.recondesk.ImportTest.rejectAtomically -- Time elapsed: 0.011 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 
+
+expected: 400
+ but was: 404
+	at dev.recondesk.ImportTest.rejectAtomically(ImportTest.java:73)
+
+[INFO] 
+[INFO] Results:

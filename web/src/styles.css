@@ -1,0 +1,160 @@
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@tabler/icons-webfont/dist/tabler-icons.min.css';
+
+:root {
+  font: 15px/1.48 'IBM Plex Sans Variable', sans-serif;
+  color: #172f36;
+  background: #f5f7f8;
+  --ink: #122b33;
+  --teal: #006a62;
+  --line: #dce4e6;
+  --muted: #526971;
+  --tint: #e5f4f0;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, ol, dl, p, dd, fieldset { margin: 0 }
+button, input, select, textarea { font: inherit; color: inherit }
+button, summary, select, input[type="radio"], .options label { cursor: pointer }
+a, button { -webkit-tap-highlight-color: transparent; transition: background .12s, color .12s }
+:focus-visible { outline: 3px solid #148cce; outline-offset: 3px }
+button, .line, h2, h3, a, .identity, .top, .brand, .meta, footer, .notice, .options label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.line { justify-content: space-between }
+a { color: var(--teal); font-weight: 550; text-decoration: none; gap: 5px; font-size: 13px }
+a:hover { text-decoration: underline }
+a i { font-size: 16px }
+button { border: 0; background: transparent; border-radius: 6px; justify-content: center; padding: 8px 11px; font-weight: 550 }
+button:hover { background: #edf2f2 }
+button:active:not(:disabled) { transform: translateY(1px) }
+button:disabled { cursor: default; opacity: .56 }
+.primary { width: 100%; background: var(--teal); color: white; font-weight: 600; min-height: 43px }
+.primary:hover { background: #00564f }
+.primary i, .icon i { font-size: 19px }
+h1 { font-size: clamp(26px, 2.45vw, 35px); letter-spacing: -.038em; font-weight: 620; line-height: 1.18 }
+h2 { font-size: 18px; font-weight: 600; letter-spacing: -.026em }
+h2 i { font-size: 21px; color: var(--teal) }
+h3 { font-size: 15px; font-weight: 600 }
+p, .fine, .muted, .version, footer, dt, .ownership span { color: var(--muted) }
+p { line-height: 1.55 }
+code { font: 400 13px/1.5 'IBM Plex Mono', monospace; overflow-wrap: anywhere }
+strong { font-weight: 600 }
+.fine, footer { font-size: 13px }
+header { background: var(--ink); color: white }
+.top { max-width: 1540px; margin: auto; height: 66px; padding: 0 32px }
+.brand { font-size: 21px; letter-spacing: -.6px; font-weight: 600; white-space: nowrap }
+.brand i { font-size: 30px; color: #77e2c3 }
+.environment { margin-left: 14px; padding-left: 21px; border-left: 1px solid #416069; font-size: 14px; color: #c1d4d8 }
+.identity { margin-left: auto; font-size: 14px; font-weight: 500 }
+.identity b { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; color: #b7f5e1; background: #24514f }
+.signout { margin-left: 14px; font-size: 14px; color: #dae5e7 }
+.signout:hover { background: #28444b }
+.signout i { font-size: 18px }
+.loading { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 4; background: var(--ink); color: white; padding: 9px 14px; border-radius: 6px }
+.notice { padding: 12px 4%; justify-content: center; background: #fff3d4; color: #653b08; gap: 14px; border-bottom: 1px solid #e8cf99 }
+.notice button { flex-shrink: 0; background: white; border: 1px solid #c8a05c }
+.notice i { font-size: 21px }
+.welcome, .empty { display: grid; place-items: center; align-content: center; min-height: calc(91dvh - 66px); padding: 24px }
+.login { padding: 38px; width: min(100%, 410px); border: 1px solid var(--line); background: white; border-radius: 12px; box-shadow: 0 12px 38px #12313b09 }
+.login .mark, .empty i { font-size: 42px; color: var(--teal) }
+.login h1, .empty h1 { font-size: 27px; margin: 16px 0 8px }
+.empty p { text-align: center; max-width: 40ch }
+.login button { margin-top: 26px }
+.shell { width: min(100%,1540px); margin: auto; min-height: calc(100dvh - 66px); display: grid; grid-template-columns: clamp(250px, 22vw, 320px) minmax(0, 1fr) }
+aside { border-inline: 1px solid var(--line); background: #fff; padding: 26px 18px }
+.queuehead { padding: 0 5px 16px 9px }
+.icon { color: var(--muted); padding: 8px }
+.count { font-size: 12px; letter-spacing: 0; font-weight: 600; border-radius: 5px; background: #eef2f3; color: var(--muted); padding: 1px 7px }
+nav { display: grid; gap: 7px }
+.row { display: grid; justify-content: stretch; text-align: left; gap: 4px; padding: 15px; border: 1px solid transparent; font-weight: 400; overflow-wrap: anywhere }
+.row[aria-current] { background: #edf8f5; border-color: #9acfc3; box-shadow: inset 3px 0 var(--teal) }
+.row code, .meta code { color: var(--muted); font-size: 12px; letter-spacing: .03em }
+.row strong { margin-top: 4px; font-size: 16px; letter-spacing: -.02em }
+.badge { display: inline-flex; align-items: center; gap: 6px; font: 550 12px/1.5 'IBM Plex Sans Variable', sans-serif; border-radius: 5px; padding: 2px 8px; background: #d6e9fa; color: #21537e }
+.badge::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50% }
+.badge[data-state="CLAIMED"] { background: #efe7fc; color: #62428d }
+.badge[data-state="RESOLVED"] { background: #d3eee3; color: #135c47 }
+.badge[data-state="ESCALATED"] { background: #ffebcf; color: #8d430e }
+.pending { margin: 26px 5px 0; padding: 23px 4px 0; border-top: 1px solid var(--line) }
+.pending h3 { gap: 6px }
+.pending h3 i { font-size: 20px; color: #b86514 }
+.pending p, nav p { margin: 10px 0; font-size: 14px }
+.pending a { justify-content: space-between; padding: 10px 0 }
+.pending code { font-size: 12px }
+.work { padding: 37px clamp(22px, 3.6vw, 62px) 60px; min-width: 0 }
+.meta { gap: 12px; margin-bottom: 9px }
+.casehead p { margin-top: 9px; max-width: 78ch }
+.columns { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(288px, 1fr); align-items: start; gap: 22px }
+.facts { display: grid; gap: 18px; min-width: 0 }
+.panel { padding: clamp(19px, 1.8vw, 29px); background: #fff; border: 1px solid var(--line); border-radius: 10px; min-width: 0 }
+.field { margin: 23px 0 10px }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 9px }
+.compare div { background: #f1f5f6; padding: 14px 18px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 500; min-width: 0 }
+.compare strong { display: block; color: var(--ink); font-size: 28px; font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.02em }
+.compare .actual { background: #fff0e8; color: #964324 }
+.compare .actual strong { color: #a13a12 }
+.compare.long strong { font: 14px/1.65 'IBM Plex Mono', monospace; margin-top: 4px }
+dl { display: grid; grid-template-columns: minmax(96px,auto) minmax(0,1fr); gap: 11px 20px; margin-top: 22px; font-size: 14px }
+dd { overflow-wrap: anywhere }
+details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px }
+summary { color: var(--teal); font-size: 14px; font-weight: 550 }
+.history ol { list-style: none; padding: 0; margin-top: 14px; font-size: 14px }
+.history li { padding: 0 0 19px 21px; border-left: 1px solid #c1d9d4; position: relative; margin-left: 6px }
+.history li::before { content: ''; border: 3px solid var(--tint); width: 8px; height: 8px; border-radius: 50%; background: var(--teal); position: absolute; top: 4px; left: -7.5px }
+.history li:last-child { padding-bottom: 0; border-color: transparent }
+.reason { margin-top: 8px; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--ink) }
+.ownership { margin: 21px 0 16px; font-size: 14px }
+.decision, footer { border-top: 1px solid var(--line); padding-top: 21px; margin-top: 22px }
+fieldset, legend { padding: 0; border: 0; min-width: 0 }
+legend, label { font-size: 14px; font-weight: 550; margin-bottom: 8px }
+label { display: block; margin-top: 21px }
+label small { color: var(--muted); font-weight: 400 }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 9px }
+.options label { padding: 10px 8px; border-radius: 6px; justify-content: center; margin: 0; border: 1px solid #bac9cd; gap: 6px; font-weight: 500 }
+.options label:has(:checked) { background: #edf8f5; color: var(--teal); border-color: var(--teal) }
+input[type=radio] { accent-color: var(--teal); margin: 0; width: 15px; height: 15px }
+input:not([type=radio]), textarea, select { background: white; padding: 10px 12px; display: block; width: 100%; border: 1px solid #b4c4c9; border-radius: 6px }
+textarea, select { font-size: 14px; resize: vertical }
+textarea::placeholder { color: #61757b }
+.decision .primary { margin-top: 15px }
+.review .fine { margin-top: 8px }
+.note { padding: 12px 14px; background: #f1f5f6; font-size: 14px; border-radius: 6px }
+footer { align-items: start; gap: 6px; padding-top: 16px }
+footer i { font-size: 16px; line-height: 19px }
+.skeleton { height: 310px; margin: 40px; background: #ebf0f2; border-radius: 9px }
+@media (max-width: 1080px) {
+  .columns { grid-template-columns: 1fr }
+  .review { grid-row: 2 }
+  .facts { display: contents }
+  .history { grid-row: 3 }
+}
+@media (max-width: 760px) {
+  .top { padding: 0 17px; height: 59px }
+  .environment, .identity b, .signout span { display: none }
+  .signout { margin-left: 0; padding: 6px }
+  .identity { font-size: 13px }
+  .brand { gap: 5px; font-size: 18px }
+  .shell { display: block }
+  aside { padding: 12px 16px 18px; border: 0; border-bottom: 1px solid var(--line) }
+  .queuehead { padding: 0 0 9px }
+  .row { padding: 12px }
+  nav { max-height: 250px; overflow: auto; padding: 5px; margin: -5px }
+  .pending { margin: 15px 0 0; padding-top: 15px }
+  .pending p { font-size: 13px; margin: 4px 0 }
+  .pending a { padding: 5px 0 }
+  .work { padding: 25px 16px }
+  .casehead p { font-size: 14px }
+  .columns { margin-top: 20px; gap: 14px; grid-template-columns: minmax(0,1fr) }
+  .compare div { padding: 12px 14px }
+  .compare.long { grid-template-columns: 1fr }
+  dl { gap: 11px 12px }
+  .notice { align-items: flex-start; font-size: 14px; gap: 8px; flex-wrap: wrap }
+  .notice span { flex: 1; min-width: 180px }
+  .login { padding: 24px }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important }
+}
