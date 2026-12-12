@@ -1,0 +1,51 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 5s
+tests:
+  - name: sustained failures fire and recovery clears the alerts
+    interval: 5s
+    input_series:
+      - series: 'up{job="recon-desk"}'
+        values: '0x15 1x30'
+      - series: 'http_server_requests_seconds_count{job="recon-desk",status="500"}'
+        values: '0+1x15 15x30'
+      - series: 'hikaricp_connections_pending{job="recon-desk"}'
+        values: '1x15 0x30'
+      - series: 'recon_sample_up{job="recon-desk",instance="stale"}'
+        values: '0x15 1x30'
+      - series: 'recon_sample_up{job="recon-desk"}'
+        values: '1x46'
+      - series: 'recon_events_enabled{job="recon-desk"}'
+        values: '1x46'
+      - series: 'recon_outbox_oldest_seconds{job="recon-desk"}'
+        values: '61x15 0x30'
+      - series: 'recon_consumer_unprojected{job="recon-desk"}'
+        values: '1x15 0x30'
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 65s
+        exp_samples:
+          - {labels: '{alertname="ReconScrapeDown"}', value: 1}
+          - {labels: '{alertname="ReconHttpErrors"}', value: 1}
+          - {labels: '{alertname="ReconPoolWaiting"}', value: 1}
+          - {labels: '{alertname="ReconSampleFailed"}', value: 1}
+          - {labels: '{alertname="ReconOutboxDelayed"}', value: 1}
+          - {labels: '{alertname="ReconProjectionDelayed"}', value: 1}
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 220s
+        exp_samples: []
+  - name: disabled workers may accumulate a backlog
+    interval: 5s
+    input_series:
+      - series: 'recon_sample_up{job="recon-desk"}'
+        values: '1x20'
+      - series: 'recon_events_enabled{job="recon-desk"}'
+        values: '0x20'
+      - series: 'recon_outbox_oldest_seconds{job="recon-desk"}'
+        values: '120x20'
+      - series: 'recon_consumer_unprojected{job="recon-desk"}'
+        values: '5x20'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 80s
+        exp_samples: []

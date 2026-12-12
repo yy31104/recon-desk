@@ -1,0 +1,35 @@
+groups:
+  - name: recon-desk
+    rules:
+      - alert: ReconScrapeDown
+        expr: up{job="recon-desk"} == 0
+        for: 15s
+        annotations:
+          summary: Recon Desk scrape failed. Check the app and management listener.
+      - alert: ReconHttpErrors
+        expr: sum(increase(http_server_requests_seconds_count{job="recon-desk",status=~"5.."}[2m])) > 2
+        annotations:
+          summary: Repeated server errors in the last two minutes.
+      - alert: ReconPoolWaiting
+        expr: hikaricp_connections_pending{job="recon-desk"} > 0
+        for: 30s
+        annotations:
+          summary: Requests are waiting for a database connection.
+      - alert: ReconSampleFailed
+        expr: recon_sample_up{job="recon-desk"} == 0
+        for: 15s
+        annotations:
+          summary: Review metrics are stale. Check PostgreSQL and migrations.
+      - alert: ReconOutboxDelayed
+        expr: |
+          recon_outbox_oldest_seconds{job="recon-desk"} > 60
+          and recon_events_enabled == 1 and recon_sample_up == 1
+        annotations:
+          summary: The oldest pending event has waited over a minute. Check the publisher and broker.
+      - alert: ReconProjectionDelayed
+        expr: |
+          recon_consumer_unprojected{job="recon-desk"} > 0
+          and recon_events_enabled == 1 and recon_sample_up == 1
+        for: 1m
+        annotations:
+          summary: A published backlog persisted for a minute. Check the consumer.

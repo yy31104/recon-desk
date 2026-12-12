@@ -1,0 +1,153 @@
+{
+  "uid": "recon-desk",
+  "title": "Recon Desk · Operations",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "5s",
+  "timezone": "browser",
+  "time": {"from":"now-5m","to":"now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "App scrape",
+      "type": "stat",
+      "gridPos": {"x":0,"y":0,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"none","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"red"},{"value":1,"color":"green"}]},"mappings":[{"type":"value","options":{"0":{"text":"Down","index":0},"1":{"text":"Up","index":1}}}]},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"up{job=\"recon-desk\"}","legendFormat":"Scrape","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"}
+    },
+    {
+      "id": 2,
+      "title": "DB sample",
+      "type": "stat",
+      "gridPos": {"x":6,"y":0,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"none","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"red"},{"value":1,"color":"green"}]},"mappings":[{"type":"value","options":{"0":{"text":"Down","index":0},"1":{"text":"Up","index":1}}}]},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_sample_up{job=\"recon-desk\"}","legendFormat":"Sample","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"},
+      "description": "If down, disregard the previous event counts."
+    },
+    {
+      "id": 3,
+      "title": "Kafka workers",
+      "type": "stat",
+      "gridPos": {"x":12,"y":0,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"none","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"blue"},{"value":1,"color":"green"}]},"mappings":[{"type":"value","options":{"0":{"text":"Off","index":0},"1":{"text":"Enabled","index":1}}}]},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_events_enabled{job=\"recon-desk\"}","legendFormat":"Enabled","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"},
+      "description": "Configuration flag only. Check delivery and projection charts for progress."
+    },
+    {
+      "id": 11,
+      "title": "Firing alerts",
+      "type": "stat",
+      "gridPos": {"x":18,"y":0,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":1,"color":"red"}]}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"count(ALERTS{alertname=~\"Recon.*\",alertstate=\"firing\"}) or vector(0)","legendFormat":"Alerts","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"}
+    },
+    {
+      "id": 4,
+      "title": "Pending events",
+      "type": "stat",
+      "gridPos": {"x":0,"y":4,"w":8,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":1,"color":"orange"}]}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_outbox_pending{job=\"recon-desk\"}","legendFormat":"Pending","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"},
+      "description": "Includes events stored while Kafka workers are disabled."
+    },
+    {
+      "id": 5,
+      "title": "Oldest pending",
+      "type": "stat",
+      "gridPos": {"x":8,"y":4,"w":8,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"s","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":60,"color":"orange"}]}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_outbox_oldest_seconds{job=\"recon-desk\"}","legendFormat":"Age","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"}
+    },
+    {
+      "id": 6,
+      "title": "Awaiting projection",
+      "type": "stat",
+      "gridPos": {"x":16,"y":4,"w":8,"h":4},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"thresholds"},"decimals":0,"thresholds":{"mode":"absolute","steps":[{"value":null,"color":"green"},{"value":1,"color":"orange"}]}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_consumer_unprojected{job=\"recon-desk\"}","legendFormat":"Events","instant":true,"range":false,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"textMode":"value","colorMode":"value","graphMode":"none"},
+      "description": "Published versions newer than the case projection. This measures application progress independently of Kafka offsets."
+    },
+    {
+      "id": 7,
+      "title": "HTTP requests by status",
+      "type": "timeseries",
+      "gridPos": {"x":0,"y":8,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"reqps","color":{"mode":"palette-classic"},"decimals":2,"custom":{"fillOpacity":12,"lineWidth":2,"showPoints":"never","spanNulls":false}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"sum by (status) (rate(http_server_requests_seconds_count{job=\"recon-desk\"}[1m]))","legendFormat":"{{status}}","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi"}}
+    },
+    {
+      "id": 8,
+      "title": "HTTP latency · p95",
+      "type": "timeseries",
+      "gridPos": {"x":12,"y":8,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"s","color":{"mode":"palette-classic"},"decimals":3,"custom":{"fillOpacity":12,"lineWidth":2,"showPoints":"never","spanNulls":false}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"recon-desk\"}[1m])))","legendFormat":"p95","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi"}},
+      "description": "Estimate from HTTP duration buckets over a rolling minute."
+    },
+    {
+      "id": 9,
+      "title": "PostgreSQL connections",
+      "type": "timeseries",
+      "gridPos": {"x":0,"y":16,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"palette-classic"},"decimals":0,"custom":{"fillOpacity":12,"lineWidth":2,"showPoints":"never","spanNulls":false}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"hikaricp_connections_max{job=\"recon-desk\"}","legendFormat":"Limit","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}},
+        {"refId":"B","expr":"hikaricp_connections_active{job=\"recon-desk\"}","legendFormat":"Active","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}},
+        {"refId":"C","expr":"hikaricp_connections_pending{job=\"recon-desk\"}","legendFormat":"Waiting","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi"}}
+    },
+    {
+      "id": 10,
+      "title": "Review delivery",
+      "type": "timeseries",
+      "gridPos": {"x":12,"y":16,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"recon-metrics"},
+      "fieldConfig": {"defaults":{"unit":"short","color":{"mode":"palette-classic"},"decimals":0,"custom":{"fillOpacity":12,"lineWidth":2,"showPoints":"never","spanNulls":false}},"overrides":[]},
+      "targets": [
+        {"refId":"A","expr":"recon_outbox_pending{job=\"recon-desk\"}","legendFormat":"Pending","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}},
+        {"refId":"B","expr":"recon_outbox_retrying{job=\"recon-desk\"}","legendFormat":"Retrying","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}},
+        {"refId":"C","expr":"recon_consumer_unprojected{job=\"recon-desk\"}","legendFormat":"Awaiting projection","instant":false,"range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"recon-metrics"}}
+      ],
+      "options": {"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi"}}
+    }
+  ]
+}

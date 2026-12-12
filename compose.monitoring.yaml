@@ -1,0 +1,43 @@
+services:
+  app:
+    environment:
+      SPRING_PROFILES_INCLUDE: monitoring
+      MANAGEMENT_SERVER_ADDRESS: app-metrics
+    networks:
+      default: {}
+      metrics:
+        aliases: [app-metrics]
+
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    networks: [metrics]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+    volumes:
+      - ./ops/monitoring/prometheus:/etc/prometheus:ro
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    networks: [metrics, dashboard]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-13000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: operator
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Generate a Grafana password for this run}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./ops/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+networks:
+  metrics:
+    internal: true
+  # An internal-only network cannot publish the loopback UI on Docker Desktop.
+  dashboard: {}
