@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
@@ -23,12 +24,14 @@ class DeskController {
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private final ReportImporter importer;
     private final Investigations cases;
+    private final QueueReader queue;
     private final JdbcTemplate db;
     private final ObjectMapper json;
 
-    DeskController(ReportImporter importer, Investigations cases, JdbcTemplate db, ObjectMapper json) {
+    DeskController(ReportImporter importer, Investigations cases, QueueReader queue, JdbcTemplate db, ObjectMapper json) {
         this.importer = importer;
         this.cases = cases;
+        this.queue = queue;
         this.db = db;
         this.json = json;
     }
@@ -49,18 +52,11 @@ class DeskController {
                 byte[].class, Operator.current().workspace(), id).stream().findFirst().orElseThrow(DeskController::missing);
     }
 
-    record Pending(UUID reportId, UUID provider, LocalDate businessDate, String providerKey) {}
-    record Queue(List<CaseSummary> cases, List<Pending> pending) {}
-
     @GetMapping("/cases")
-    Queue queue() {
-        var pending = db.query("""
-            SELECT report_id, provider, business_date, provider_key
-            FROM pending_settlements p JOIN reports r ON p.report_id=r.id
-            WHERE workspace=? ORDER BY imported_at DESC, report_id, provider_key
-            """, (rs, row) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                rs.getObject(3, LocalDate.class), rs.getString(4)), Operator.current().workspace());
-        return new Queue(cases.findByWorkspaceOrderByCreatedAtDescId(Operator.current().workspace()), pending);
+    QueueReader.Page queue(@RequestParam(defaultValue = "25") int limit,
+                           @RequestParam(required = false) String caseCursor,
+                           @RequestParam(required = false) String pendingCursor) {
+        return queue.read(Operator.current().workspace(), limit, caseCursor, pendingCursor);
     }
 
     record Observation(UUID reportId, String digest, String matcherRevision, LocalDate businessDate,

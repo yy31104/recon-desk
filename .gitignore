@@ -11,3 +11,7 @@ web/.angular/
 web/dist/
 web/playwright-report/
 web/test-results/
+/runs/
+/release/
+__pycache__/
+*.pyc

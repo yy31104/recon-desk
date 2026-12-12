@@ -69,6 +69,11 @@ aside { border-inline: 1px solid var(--line); background: #fff; padding: 26px 18
 .icon { color: var(--muted); padding: 8px }
 .count { font-size: 12px; letter-spacing: 0; font-weight: 600; border-radius: 5px; background: #eef2f3; color: var(--muted); padding: 1px 7px }
 nav { display: grid; gap: 7px }
+nav.paged { max-height: min(45vh, 550px); overflow: auto; padding: 5px; margin: -5px }
+.pending-list { max-height: min(24vh, 280px); overflow: auto; padding: 5px; margin: -5px }
+.pager { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 10px; font-size: 13px; color: var(--muted) }
+.pager button, .newest { padding: 8px 6px; color: var(--teal); font-size: 13px }
+.newest { margin: -10px 0 6px }
 .row { display: grid; justify-content: stretch; text-align: left; gap: 4px; padding: 15px; border: 1px solid transparent; font-weight: 400; overflow-wrap: anywhere }
 .row[aria-current] { background: #edf8f5; border-color: #9acfc3; box-shadow: inset 3px 0 var(--teal) }
 .row code, .meta code { color: var(--muted); font-size: 12px; letter-spacing: .03em }
@@ -142,6 +147,8 @@ footer i { font-size: 16px; line-height: 19px }
   .queuehead { padding: 0 0 9px }
   .row { padding: 12px }
   nav { max-height: 250px; overflow: auto; padding: 5px; margin: -5px }
+  nav.paged { max-height: 200px }
+  .pending-list { max-height: 110px }
   .pending { margin: 15px 0 0; padding-top: 15px }
   .pending p { font-size: 13px; margin: 4px 0 }
   .pending a { padding: 5px 0 }

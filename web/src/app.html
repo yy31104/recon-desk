@@ -44,12 +44,15 @@
   <div class="shell" [attr.aria-busy]="busy()">
     <aside aria-label="Review queue">
       <div class="queuehead line">
-        <h2>Case queue <span class="count">{{ queue().cases.length }}</span></h2>
+        <h2>Case queue <span class="count" title="Cases on this page">{{ queue().cases.length }}</span></h2>
         <button class="icon" title="Refresh queue" aria-label="Refresh queue" (click)="refresh()" [disabled]="busy()">
           <i class="ti ti-refresh" aria-hidden="true"></i>
         </button>
       </div>
-      <nav aria-label="Cases">
+      @if (pages().cases.length || pages().pending.length || offPage()) {
+        <button class="newest" (click)="newest()" [disabled]="busy()">Back to newest</button>
+      }
+      <nav aria-label="Cases" [class.paged]="pages().cases.length || queue().nextCaseCursor">
         @for (item of queue().cases; track item.id) {
           <button data-testid="case-row" class="row" [attr.aria-current]="current()?.id === item.id ? 'true' : null"
                   (click)="refresh(item.id)" [disabled]="busy()">
@@ -63,16 +66,32 @@
           <p class="muted">No cases in this workspace.</p>
         }
       </nav>
+      @if (queue().nextCaseCursor || pages().cases.length) {
+        <div class="pager line">
+          <button aria-label="Previous cases" (click)="move('cases', false)" [disabled]="busy() || !pages().cases.length">Previous</button>
+          <span aria-live="polite">Page {{ pages().cases.length + 1 }}</span>
+          <button aria-label="Next cases" (click)="move('cases', true)" [disabled]="busy() || !queue().nextCaseCursor">Next</button>
+        </div>
+      }
       @if (queue().pending.length) {
         <section class="pending" data-testid="pending">
           <h3><i class="ti ti-clock-hour-4" aria-hidden="true"></i> Pending settlement
-            <span class="count">{{ queue().pending.length }}</span></h3>
+            <span class="count" title="Pending items on this page">{{ queue().pending.length }}</span></h3>
           <p>These reports show unassigned payments. A case decision does not settle them.</p>
+          <div class="pending-list">
           @for (key of queue().pending; track key.reportId + key.providerKey) {
             <a [href]="'/reports/' + key.reportId" target="_blank" rel="noopener" [title]="key.providerKey">
               <span>{{ key.businessDate | date:'dd MMM y' }} · <code>…{{ key.providerKey.slice(-8) }}</code></span>
               <i class="ti ti-external-link" aria-hidden="true"></i>
             </a>
+          }
+          </div>
+          @if (queue().nextPendingCursor || pages().pending.length) {
+            <div class="pager line">
+              <button aria-label="Previous pending items" (click)="move('pending', false)" [disabled]="busy() || !pages().pending.length">Previous</button>
+              <span aria-live="polite">Page {{ pages().pending.length + 1 }}</span>
+              <button aria-label="Next pending items" (click)="move('pending', true)" [disabled]="busy() || !queue().nextPendingCursor">Next</button>
+            </div>
           }
         </section>
       }
@@ -80,6 +99,7 @@
     @if (current(); as c) {
       <main class="work">
         <div class="casehead">
+          @if (offPage()) { <p role="status">New imports moved this case off the current page. Your selection is unchanged.</p> }
           <div class="meta"><code>CASE #{{ c.id.slice(0, 8) }}</code>
             <span data-testid="case-state" class="badge" [attr.data-state]="c.state">{{ words(c.state) }}</span>
           </div>

@@ -196,3 +196,60 @@ test('two reviewers see conflicts, keep drafts and verify the committed history'
     await samContext.close();
   }
 });
+
+test('independent queue pages preserve the selected draft across imports', async ({ page }) => {
+  await signIn(page, 'reviewer-other');
+  await expect(page.getByText('No review cases')).toBeVisible();
+  const { workspace } = await read(page, '/me');
+  // Work only in the second, otherwise empty workspace on this disposable stack.
+  const fixture = (name: string) => JSON.parse(readFileSync(
+    resolve(test.info().config.rootDir, '../../fixtures/ledgerops/' + name + '.json'), 'utf8')
+    .replaceAll('10000000-0000-4000-8000-000000000001', workspace));
+  const pending = fixture('unassigned');
+  const issue = fixture('provider_ahead').issues[0];
+  const keys = Array.from({ length: 27 }, (_, n) =>
+    pending.unsettled_provider_keys[0].slice(0, -8) + String(10000000 + n));
+  const data = {
+    ...pending, matched_provider_keys: keys, unsettled_provider_keys: keys,
+    issues: keys.map((object_id, expected) => ({ ...issue, object_id, expected })),
+  };
+  const { headerName, token } = await read(page, '/csrf');
+  const upload = async (data: object) => {
+    const response = await page.request.post('/reports', { headers: { [headerName]: token }, data });
+    expect(response.status()).toBe(201);
+  };
+  await upload(data);
+  await page.reload();
+  const rows = page.getByTestId('case-row');
+  const links = page.getByTestId('pending').getByRole('link');
+  await expect(rows).toHaveCount(25);
+  await expect(links).toHaveCount(25);
+  const draft = 'Keep this reasoning on its original evidence.';
+  await reasonField(page).fill(draft);
+  const initial = await page.getByTestId('expected').textContent();
+  await button(page, 'Next pending items').click();
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute('title', keys[25]);
+  await expect(reasonField(page)).toHaveValue(draft);
+  await button(page, 'Next cases').click();
+  await expect(rows).toHaveCount(2);
+  await expect(links).toHaveCount(2);
+  await expect(reasonField(page)).toHaveValue('');
+  await expect(button(page, 'Next cases')).toBeDisabled();
+  await button(page, 'Previous cases').click();
+  await expect(rows).toHaveCount(25);
+  await expect(reasonField(page)).toHaveValue(draft);
+  await expect(links).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, 'Previous pending items').press('Enter');
+  await expect(links).toHaveCount(25);
+  await expect(links.first()).toHaveAttribute('title', keys[0]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await upload({ ...data, issues: data.issues.map(x => ({ ...x, object_id: 'second-' + x.object_id })) });
+  await button(page, 'Refresh queue').click();
+  await expect(page.getByText(/moved this case/)).toBeVisible();
+  await expect(page.getByTestId('expected')).toHaveText(initial!);
+  await expect(reasonField(page)).toHaveValue(draft);
+  await button(page, 'Back to newest').click();
+  await expect(reasonField(page)).toHaveValue('');
+});

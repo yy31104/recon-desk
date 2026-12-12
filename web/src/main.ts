@@ -5,6 +5,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { CaseSummary, Decision, Detail, Observation, Operator, Queue, ReviewEvent, RequestFailure, post, read } from './api';
 
 interface Draft { reason: string; decision: Decision | null }
+interface Pages { cases: string[]; pending: string[] }
 
 // List positions change when new reports arrive. Keep drafts tied to the exact observation.
 function rowKey(caseId: string, row: Pick<Observation, 'reportId' | 'ordinal'>): string {
@@ -26,9 +27,11 @@ class App {
   readonly conflict = signal(false);
   readonly offline = signal(false);
   readonly queue = signal<Queue>({ cases: [], pending: [] });
+  readonly pages = signal<Pages>({ cases: [], pending: [] });
   readonly detail = signal<Detail | null>(null);
   readonly events = signal<ReviewEvent[]>([]);
   readonly current = computed(() => this.detail()?.investigation);
+  readonly offPage = computed(() => !!this.current() && !this.queue().cases.some(c => c.id === this.current()?.id));
   readonly evidenceIndex = signal(0);
   readonly evidence = computed(() => this.detail()?.observations[this.evidenceIndex()]);
   readonly reviewer = computed(() => this.user()?.role === 'REVIEWER');
@@ -48,6 +51,7 @@ class App {
     this.user.set(null);
     this.detail.set(null);
     this.queue.set({ cases: [], pending: [] });
+    this.pages.set({ cases: [], pending: [] });
     this.events.set([]);
     this.selections.clear();
     this.drafts.clear();
@@ -132,24 +136,42 @@ class App {
     this.drafts.set(key, this.draft);
   }
 
-  private async load(id?: string) {
-    const queue = await read<Queue>('/cases');
-    const selected = queue.cases.find(item => item.id === id) ?? queue.cases[0];
+  move(list: keyof Pages, forward: boolean) {
+    const stack = this.pages()[list];
+    const next = list === 'cases' ? this.queue().nextCaseCursor : this.queue().nextPendingCursor;
+    if (forward ? !next : !stack.length) return;
+    const pages = { ...this.pages(), [list]: forward ? [...stack, next!] : stack.slice(0, -1) };
+    return this.run(() => this.load(list === 'cases' ? undefined : this.current()?.id, pages));
+  }
+
+  newest() {
+    return this.run(() => this.load(undefined, { cases: [], pending: [] }));
+  }
+
+  private async load(id?: string, pages = this.pages()) {
+    const query = new URLSearchParams();
+    if (pages.cases.length) query.set('caseCursor', pages.cases.at(-1)!);
+    if (pages.pending.length) query.set('pendingCursor', pages.pending.at(-1)!);
+    const queue = await read<Queue>(query.size ? '/cases?' + query : '/cases');
+    // New imports can push the active row past a page boundary. Keep its exact ID on refresh.
+    const selected = id ?? queue.cases[0]?.id;
     if (!selected) {
       this.detail.set(null);
       this.events.set([]);
     } else {
-      const path = '/cases/' + selected.id;
+      const path = '/cases/' + selected;
       const detail = await read<Detail>(path);
       const events = await read<ReviewEvent[]>(path + '/history');
       if (events.length !== detail.investigation.version) throw new RequestFailure(409);
       const last = events.at(-1);
-      const previous = this.selections.get(selected.id) ?? (last && rowKey(selected.id, last));
+      const previous = this.selections.get(selected) ?? (last && rowKey(selected, last));
       this.detail.set(detail);
-      this.selectEvidence(Math.max(0, detail.observations.findIndex(o => rowKey(selected.id, o) === previous)));
+      this.selectEvidence(Math.max(0, detail.observations.findIndex(o => rowKey(selected, o) === previous)));
       this.events.set(events);
-      queue.cases = queue.cases.map(item => item.id === selected.id ? detail.investigation : item);
+      queue.cases = queue.cases.map(item => item.id === selected ? detail.investigation : item);
     }
+    // Commit both cursor stacks only after all reads succeeded.
+    this.pages.set(pages);
     this.queue.set(queue);
     this.conflict.set(false);
   }

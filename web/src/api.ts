@@ -24,6 +24,8 @@ export interface CaseSummary {
 export interface Queue {
   cases: CaseSummary[];
   pending: { reportId: string; businessDate: string; providerKey: string }[];
+  nextCaseCursor?: string;
+  nextPendingCursor?: string;
 }
 
 export interface Observation {
