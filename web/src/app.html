@@ -67,7 +67,7 @@
         <section class="pending" data-testid="pending">
           <h3><i class="ti ti-clock-hour-4" aria-hidden="true"></i> Pending settlement
             <span class="count">{{ queue().pending.length }}</span></h3>
-          <p>Each listed report contains a payment with no settlement assignment.</p>
+          <p>These reports show unassigned payments. A case decision does not settle them.</p>
           @for (key of queue().pending; track key.reportId + key.providerKey) {
             <a [href]="'/reports/' + key.reportId" target="_blank" rel="noopener" [title]="key.providerKey">
               <span>{{ key.businessDate | date:'dd MMM y' }} · <code>…{{ key.providerKey.slice(-8) }}</code></span>
@@ -103,9 +103,9 @@
                 </div>
                 @if (detail()!.observations.length > 1) {
                   <label for="observation">Evidence for this review</label>
-                  <select id="observation" [ngModel]="evidenceIndex()" (ngModelChange)="evidenceIndex.set($event)" [disabled]="busy()">
+                  <select id="observation" [ngModel]="evidenceIndex()" (ngModelChange)="selectEvidence($event)" [disabled]="busy()">
                     @for (entry of detail()!.observations; track $index) {
-                      <option [ngValue]="$index">{{ entry.businessDate }} · Statement {{ entry.statementVersion }} · {{ entry.digest.slice(0, 8) }} · {{ $index + 1 }}</option>
+                      <option [ngValue]="$index">{{ entry.businessDate }} · Statement {{ entry.statementVersion }} · {{ entry.digest.slice(0, 8) }} · Evidence row {{ entry.ordinal + 1 }}</option>
                     }
                   </select>
                 }
@@ -143,7 +143,7 @@
                       <strong>{{ words(event.state) }} by {{ event.actor }}</strong>
                       <a [href]="'/reports/' + event.reportId" target="_blank" rel="noopener">Report <i class="ti ti-external-link" aria-hidden="true"></i></a>
                     </div>
-                    <span class="fine">{{ event.occurredAt | date:'dd MMM y, HH:mm:ss':'UTC' }} UTC · v{{ event.version }}</span>
+                    <span class="fine">{{ event.occurredAt | date:'dd MMM y, HH:mm:ss':'UTC' }} UTC · v{{ event.version }} · Evidence row {{ event.ordinal + 1 }}</span>
                     @if (event.reason) { <p class="reason">{{ event.reason }}</p> }
                   </li>
                 } @empty {
@@ -176,11 +176,14 @@
                       <label><input type="radio" name="decision" value="ESCALATED" [(ngModel)]="draft.decision"> Escalate</label>
                     </div>
                   </fieldset>
+                  @if (!draft.decision) {
+                    <p class="fine">Choose Resolve or Escalate before recording your decision.</p>
+                  }
                   <label for="reason" class="line"><span>Decision reason</span><small aria-hidden="true">{{ draft.reason.length }}/1000</small></label>
                   <textarea id="reason" name="reason" maxlength="1000" required rows="4" placeholder="What did you find in the evidence?"
                             [readOnly]="busy()" [(ngModel)]="draft.reason"></textarea>
                   @if (canDecide()) {
-                    <button class="primary" [disabled]="busy() || conflict() || offline() || !draft.reason.trim()">Record decision</button>
+                    <button class="primary" [disabled]="busy() || conflict() || offline() || !draft.decision || !draft.reason.trim()">Record decision</button>
                   } @else {
                     <p class="fine">You can draft a reason before claiming.</p>
                   }

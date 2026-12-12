@@ -64,7 +64,8 @@ class DeskController {
     }
 
     record Observation(UUID reportId, String digest, String matcherRevision, LocalDate businessDate,
-                       long statementVersion, Instant importedAt, JsonNode expected, JsonNode actual, JsonNode refs) {}
+                       long statementVersion, Instant importedAt, JsonNode expected, JsonNode actual, JsonNode refs,
+                       int ordinal) {}
     record Detail(CaseSummary investigation, List<Observation> observations) {}
 
     @GetMapping("/cases/{id}")
@@ -72,13 +73,13 @@ class DeskController {
         var item = cases.findByWorkspaceAndId(Operator.current().workspace(), id).orElseThrow(DeskController::missing);
         var observations = db.query("""
             SELECT report_id, digest, matcher_revision, business_date, statement_version, imported_at,
-                   expected, actual, refs
+                   expected, actual, refs, o.ordinal
             FROM observations o JOIN reports r ON o.report_id=r.id
             WHERE o.workspace=? AND case_id=? ORDER BY imported_at DESC, report_id, ordinal
             """, (rs, row) -> new Observation(rs.getObject(1, UUID.class), rs.getString(2),
                 rs.getString(3), rs.getObject(4, LocalDate.class), rs.getLong(5),
                 rs.getTimestamp(6).toInstant(), json.readTree(rs.getString(7)), json.readTree(rs.getString(8)),
-                json.readTree(rs.getString(9))), Operator.current().workspace(), id);
+                json.readTree(rs.getString(9)), rs.getInt(10)), Operator.current().workspace(), id);
         return new Detail(item, observations);
     }
 

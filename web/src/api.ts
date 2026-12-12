@@ -28,6 +28,7 @@ export interface Queue {
 
 export interface Observation {
   reportId: string;
+  ordinal: number;
   digest: string;
   matcherRevision: string;
   businessDate: string;
@@ -49,6 +50,7 @@ export interface ReviewEvent {
   reason: string | null;
   state: State;
   reportId: string;
+  ordinal: number;
   occurredAt: string;
 }
 

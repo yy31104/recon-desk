@@ -32,11 +32,12 @@ class ReviewController {
         this.cases = cases;
     }
 
-    record Claim(@NotNull @PositiveOrZero Integer version, @NotNull UUID reportId) {}
+    record Claim(@NotNull @PositiveOrZero Integer version, @NotNull UUID reportId,
+                 @PositiveOrZero Integer ordinal) {}
     enum Decision { RESOLVED, ESCALATED }
-    record Decide(@NotNull @PositiveOrZero Integer version, @NotNull UUID reportId,
+    record Decide(@NotNull @PositiveOrZero Integer version, @NotNull UUID reportId, @PositiveOrZero Integer ordinal,
                   @NotNull Decision decision, @NotBlank @Size(max = 1000) @Pattern(regexp = "[^\\x00]+") String reason) {}
-    record Event(int version, String state, String actor, String reason, UUID reportId, Instant occurredAt) {}
+    record Event(int version, String state, String actor, String reason, UUID reportId, Instant occurredAt, int ordinal) {}
 
     @PostMapping(value = "/claim", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Transactional
@@ -46,7 +47,7 @@ class ReviewController {
             UPDATE investigations SET state='CLAIMED', owner=?, version=version+1
             WHERE workspace=? AND id=? AND state='OPEN' AND version=?
             """, user.username(), user.workspace(), id, request.version());
-        return recordResult(user, id, updated, request.reportId(), null);
+        return recordResult(user, id, updated, request.reportId(), request.ordinal(), null);
     }
 
     @PostMapping(value = "/decisions", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -57,19 +58,21 @@ class ReviewController {
             UPDATE investigations SET state=?, version=version+1
             WHERE workspace=? AND id=? AND state='CLAIMED' AND owner=? AND version=?
             """, request.decision().name(), user.workspace(), id, user.username(), request.version());
-        return recordResult(user, id, updated, request.reportId(), request.reason().strip());
+        return recordResult(user, id, updated, request.reportId(), request.ordinal(), request.reason().strip());
     }
 
-    private CaseSummary recordResult(Operator user, UUID id, int updated, UUID reportId, String reason) {
+    private CaseSummary recordResult(Operator user, UUID id, int updated, UUID reportId, Integer ordinal, String reason) {
         var item = cases.findByWorkspaceAndId(user.workspace(), id).orElseThrow(DeskController::missing);
         if (updated != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Reload this case");
+        // Legacy requests may omit the ordinal only when one observation matches.
         int inserted = db.update("""
             INSERT INTO case_events (case_id, version, state, actor, reason, report_id, ordinal)
-            SELECT case_id, ?, ?, ?, ?, report_id, ordinal
+            SELECT case_id, ?, ?, ?, ?, report_id, min(ordinal)
             FROM observations WHERE workspace=? AND case_id=? AND report_id=?
-            ORDER BY ordinal LIMIT 1
-            """, item.version(), item.state(), user.username(), reason, user.workspace(), id, reportId);
-        if (inserted != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unrelated report");
+              AND (CAST(? AS integer) IS NULL OR ordinal=?)
+            GROUP BY case_id, report_id HAVING count(*)=1
+            """, item.version(), item.state(), user.username(), reason, user.workspace(), id, reportId, ordinal, ordinal);
+        if (inserted != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select one matching observation");
         return item;
     }
 
@@ -78,10 +81,10 @@ class ReviewController {
         var workspace = Operator.current().workspace();
         cases.findByWorkspaceAndId(workspace, id).orElseThrow(DeskController::missing);
         return db.query("""
-            SELECT e.version, e.state, actor, reason, report_id, occurred_at
+            SELECT e.version, e.state, actor, reason, report_id, occurred_at, ordinal
             FROM case_events e JOIN investigations i ON e.case_id=i.id
             WHERE i.workspace=? AND i.id=? ORDER BY e.version
             """, (rs, row) -> new Event(rs.getInt(1), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getObject(5, UUID.class), rs.getTimestamp(6).toInstant()), workspace, id);
+                rs.getString(4), rs.getObject(5, UUID.class), rs.getTimestamp(6).toInstant(), rs.getInt(7)), workspace, id);
     }
 }

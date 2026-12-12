@@ -46,6 +46,54 @@ class OwnershipTest extends HttpTest {
         return new CaseRef(UUID.fromString(item.get("id").asString()), report);
     }
 
+    private static CaseRef openWithTwoObservations() throws Exception {
+        var report = json.readTree(fixture("provider_ahead"));
+        var issues = report.get("issues").asArray();
+        issues.add(issues.get(0).deepCopy().asObject().put("expected", 2));
+        return open(report.toString());
+    }
+
+    private static String withOrdinal(String body, int ordinal) {
+        return json.readTree(body).asObject().put("ordinal", ordinal).toString();
+    }
+
+    @Test
+    void evidenceSelectionRejectsAmbiguousAndMissingRowsAtomically() throws Exception {
+        var c = openWithTwoObservations();
+        String decision = c.decision(1, "ESCALATED");
+        for (int version = 0; version <= 1; version++) {
+            String path = c.path() + (version == 0 ? "/claim" : "/decisions");
+            String body = version == 0 ? c.claim() : decision;
+            var before = get(c.path());
+            var events = get(c.path() + "/history");
+            for (String invalid : List.of(body, withOrdinal(body, 2), withOrdinal(body, -1))) {
+                expect(400, ALEX, path, invalid);
+                assertThat(get(c.path())).isEqualTo(before);
+                assertThat(get(c.path() + "/history")).isEqualTo(events);
+            }
+            expect(200, ALEX, path, withOrdinal(body, version));
+        }
+        assertThat(db.queryForList("SELECT ordinal FROM case_events WHERE case_id=? ORDER BY version",
+            Integer.class, c.id())).containsExactly(0, 1);
+    }
+
+    @Test
+    void evidenceSelectionRoundTripsThroughDetailAndHistory() throws Exception {
+        var c = openWithTwoObservations();
+        var observations = get(c.path()).get("observations");
+        assertThat(observations.size()).isEqualTo(2);
+        assertThat(observations.at("/0/ordinal").asInt(-1)).isZero();
+        assertThat(observations.at("/1/ordinal").asInt(-1)).isOne();
+        assertThat(observations.at("/1/expected").asInt()).isEqualTo(2);
+        expect(200, ALEX, c.path() + "/claim", withOrdinal(c.claim(), 1));
+        expect(200, ALEX, c.path() + "/decisions", withOrdinal(c.decision(1, "ESCALATED"), 0));
+        var events = get(c.path() + "/history");
+        assertThat(events.at("/0/ordinal").asInt(-1)).isOne();
+        assertThat(events.at("/1/ordinal").asInt(-1)).isZero();
+        assertThat(db.queryForList("SELECT ordinal FROM case_events WHERE case_id=? ORDER BY version",
+            Integer.class, c.id())).containsExactly(1, 0);
+    }
+
     @RepeatedTest(20)
     void simultaneousClaimsHaveOneCommittedWinner(RepetitionInfo run) throws Exception {
         // HttpTest truncates the tables before each repetition, so every case starts at version 0.

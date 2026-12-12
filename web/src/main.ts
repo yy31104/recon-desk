@@ -2,9 +2,14 @@ import { Component, ElementRef, afterNextRender, computed, inject, Injector, sig
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { CaseSummary, Decision, Detail, Operator, Queue, ReviewEvent, RequestFailure, post, read } from './api';
+import { CaseSummary, Decision, Detail, Observation, Operator, Queue, ReviewEvent, RequestFailure, post, read } from './api';
 
-interface Draft { reason: string; decision: Decision }
+interface Draft { reason: string; decision: Decision | null }
+
+// List positions change when new reports arrive. Keep drafts tied to the exact observation.
+function rowKey(caseId: string, row: Pick<Observation, 'reportId' | 'ordinal'>): string {
+  return `${caseId}:${row.reportId}:${row.ordinal}`;
+}
 
 @Component({
   selector: 'recon-app',
@@ -29,8 +34,9 @@ class App {
   readonly reviewer = computed(() => this.user()?.role === 'REVIEWER');
   readonly canDecide = computed(() => this.current()?.state === 'CLAIMED'
     && this.current()?.owner === this.user()?.username && this.reviewer());
-  readonly drafts = new Map<string, Draft>();
-  draft: Draft = { reason: '', decision: 'RESOLVED' };
+  private readonly selections = new Map<string, string>();
+  private readonly drafts = new Map<string, Draft>();
+  draft: Draft = { reason: '', decision: null };
   username = '';
   password = '';
 
@@ -43,8 +49,9 @@ class App {
     this.detail.set(null);
     this.queue.set({ cases: [], pending: [] });
     this.events.set([]);
+    this.selections.clear();
     this.drafts.clear();
-    this.draft = { reason: '', decision: 'RESOLVED' };
+    this.draft = { reason: '', decision: null };
     this.password = '';
   }
 
@@ -113,6 +120,18 @@ class App {
     return this.run(() => this.load(id));
   }
 
+  selectEvidence(index: number) {
+    const detail = this.detail();
+    const row = detail?.observations[index];
+    if (!detail || !row) return;
+    const id = detail.investigation.id;
+    const key = rowKey(id, row);
+    this.selections.set(id, key);
+    this.evidenceIndex.set(index);
+    this.draft = this.drafts.get(key) ?? { reason: '', decision: null };
+    this.drafts.set(key, this.draft);
+  }
+
   private async load(id?: string) {
     const queue = await read<Queue>('/cases');
     const selected = queue.cases.find(item => item.id === id) ?? queue.cases[0];
@@ -124,13 +143,12 @@ class App {
       const detail = await read<Detail>(path);
       const events = await read<ReviewEvent[]>(path + '/history');
       if (events.length !== detail.investigation.version) throw new RequestFailure(409);
-      const previous = this.evidence()?.reportId;
-      this.evidenceIndex.set(Math.max(0, detail.observations.findIndex(o => o.reportId === previous)));
+      const last = events.at(-1);
+      const previous = this.selections.get(selected.id) ?? (last && rowKey(selected.id, last));
       this.detail.set(detail);
+      this.selectEvidence(Math.max(0, detail.observations.findIndex(o => rowKey(selected.id, o) === previous)));
       this.events.set(events);
       queue.cases = queue.cases.map(item => item.id === selected.id ? detail.investigation : item);
-      this.draft = this.drafts.get(selected.id) ?? { reason: '', decision: 'RESOLVED' };
-      this.drafts.set(selected.id, this.draft);
     }
     this.queue.set(queue);
     this.conflict.set(false);
@@ -140,12 +158,12 @@ class App {
     const item = this.current();
     const evidence = this.evidence();
     if (!item || !evidence || this.conflict() || this.offline() || !this.reviewer()) return;
-    if (action === 'decisions' && (!this.canDecide() || !this.draft.reason.trim())) return;
-    const body = { version: item.version, reportId: evidence.reportId,
+    if (action === 'decisions' && (!this.canDecide() || !this.draft.decision || !this.draft.reason.trim())) return;
+    const body = { version: item.version, reportId: evidence.reportId, ordinal: evidence.ordinal,
       ...(action === 'decisions' ? this.draft : {}) };
     return this.run(async () => {
       await post('/cases/' + item.id + '/' + action, body);
-      if (action === 'decisions') this.drafts.delete(item.id);
+      if (action === 'decisions') this.drafts.delete(rowKey(item.id, evidence));
       await this.load(item.id);
     });
   }

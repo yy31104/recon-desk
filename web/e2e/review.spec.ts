@@ -22,7 +22,7 @@ async function read(page: Page, path: string) {
 async function signIn(page: Page, username: keyof typeof credentials) {
   const key = credentials[username];
   const file = resolve(test.info().config.rootDir, '../../.env');
-  const password = parseEnv(readFileSync(file, 'utf8'))[key];
+  const password = process.env.PILOT_E2E === '1' ? process.env[key] : parseEnv(readFileSync(file, 'utf8'))[key];
   if (!password) throw new Error('Missing local credential ' + key);
   await page.goto('/');
   await page.getByLabel('Username').fill(username);
@@ -94,7 +94,7 @@ test('a viewer can follow both evidence links but cannot change the case', async
   expect(pending).toHaveLength(1);
   const path = '/cases/' + cases[0].id;
   const before = await read(page, path);
-  const { reportId } = before.observations[0];
+  const { reportId, ordinal } = before.observations[0];
   await expect(page.getByTestId('source')).toHaveAttribute('href', '/reports/' + reportId);
   const source = await read(page, '/reports/' + reportId);
   expect(source.issues[0]).toMatchObject({ category: 'MISSING_INTERNAL', expected: 1, actual: 0 });
@@ -113,7 +113,7 @@ test('a viewer can follow both evidence links but cannot change the case', async
   await expect(button(page, 'Record decision')).toHaveCount(0);
   const { headerName, token } = await read(page, '/csrf');
   const headers = { [headerName]: token };
-  const data = { version: cases[0].version, reportId };
+  const data = { version: cases[0].version, reportId, ordinal };
   const claim = await page.request.post(path + '/claim', { headers, data });
   const decision = await page.request.post(path + '/decisions', {
     headers, data: { ...data, decision: 'RESOLVED', reason: 'Viewer must be denied.' },
@@ -137,8 +137,9 @@ test('two reviewers see conflicts, keep drafts and verify the committed history'
     }
     const { cases } = await read(alex, '/cases');
     const path = '/cases/' + cases[0].id;
-    const { reportId } = (await read(alex, path)).observations[0];
-    const claim = { reportId, version: 0 };
+    const { reportId, ordinal } = (await read(alex, path)).observations[0];
+    expect(ordinal).toBe(0);
+    const claim = { reportId, ordinal, version: 0 };
     const draft = 'Check the provider statement before deciding.';
     await reasonField(sam).fill(draft);
     await submit(alex, 'Claim case', path + '/claim', 200, claim);
@@ -152,6 +153,9 @@ test('two reviewers see conflicts, keep drafts and verify the committed history'
     await expect(stale.getByTestId('case-state')).toHaveText('Claimed');
     const otherDraft = 'Review the posting time.';
     await reasonField(stale).fill(otherDraft);
+    await expect(stale.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(button(stale, 'Record decision')).toBeDisabled();
+    await stale.getByRole('radio', { name: 'Resolve' }).check();
     const versions: number[] = [];
     stale.on('request', request => {
       if (request.method() === 'POST' && new URL(request.url()).pathname === path + '/decisions') {
@@ -163,10 +167,10 @@ test('two reviewers see conflicts, keep drafts and verify the committed history'
     await alex.getByRole('radio', { name: 'Escalate' }).check();
     await reasonField(alex).fill(reason);
     await submit(alex, 'Record decision', path + '/decisions', 200,
-      { reportId, version: 1, decision: 'ESCALATED', reason });
+      { reportId, ordinal, version: 1, decision: 'ESCALATED', reason });
     await expect(alex.getByTestId('case-state')).toHaveText('Escalated');
     await submit(stale, 'Record decision', path + '/decisions', 409,
-      { reportId, version: 1, decision: 'RESOLVED', reason: otherDraft });
+      { reportId, ordinal, version: 1, decision: 'RESOLVED', reason: otherDraft });
     await refreshAfterConflict(stale, otherDraft, 'Escalated');
 
     await alex.reload();
@@ -178,10 +182,11 @@ test('two reviewers see conflicts, keep drafts and verify the committed history'
       'Claimed by reviewer-alex', 'Escalated by reviewer-alex',
     ]);
     await expect(history).toContainText(reason);
+    await expect(history.getByText('Evidence row 1', { exact: false })).toHaveCount(2);
     expect((await read(sam, path)).investigation).toMatchObject({
       state: 'ESCALATED', version: 2, owner: 'reviewer-alex',
     });
-    const author = { actor: 'reviewer-alex', reportId };
+    const author = { actor: 'reviewer-alex', reportId, ordinal };
     expect(await read(sam, path + '/history')).toEqual([
       expect.objectContaining({ ...author, version: 1, state: 'CLAIMED', reason: null }),
       expect.objectContaining({ ...author, version: 2, state: 'ESCALATED', reason }),
