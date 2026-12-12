@@ -55,6 +55,10 @@ recon_monitor exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/alerts
 
 The last two rules require both `recon_events_enabled == 1` and `recon_sample_up == 1`. A continuously busy projection queue can trigger the last rule even while it progresses. The thresholds are local demo settings.
 
+## RC3 verification
+
+A separate [live drill](AlertDrill.md) confirmed 16 working queries across 12 Grafana panels. An invalid Kafka record triggered the new alert. After an operator acknowledged it, the alert cleared and the quarantine entry remained available for inspection.
+
 ## RC2 verification history
 
 ```sh

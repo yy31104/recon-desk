@@ -1,0 +1,32 @@
+GitHub Actions · Verify Recon Desk · selected log lines
+https://github.com/yy31104/recon-desk/actions/runs/48913560747/job/150434769841
+Commit a40f5831d94fcb7d5b5e53648697253ecd6ed88f
+Runner ubuntu-latest, conclusion success
+
+2026-12-12T01:33:32.6856066Z   SUCCESS: 7 rules found
+2026-12-12T01:33:32.8946647Z   SUCCESS
+2026-12-12T01:34:11.1380062Z [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 20.57 s -- in dev.recondesk.EvidenceTest
+2026-12-12T01:34:29.5674780Z [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.48 s -- in dev.recondesk.ReviewQuarantineTest
+2026-12-12T01:34:33.5668485Z [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.002 s -- in dev.recondesk.QueueTest
+2026-12-12T01:34:37.3811862Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.796 s -- in dev.recondesk.MonitoringTest
+2026-12-12T01:34:49.1633369Z Kafka versions [1, 1, 2, 1], committed offset 4, one unchanged v2 projection, two audit rows
+2026-12-12T01:34:50.1121068Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.75 s -- in dev.recondesk.ReviewEventsTest
+2026-12-12T01:34:56.5039919Z Claim race 20 case=89e03c7c-320c-46ae-b869-7e8d194b9479 alex=200 sam=409 owner=reviewer-alex events=1
+2026-12-12T01:35:04.3936049Z [INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.29 s -- in dev.recondesk.OwnershipTest
+2026-12-12T01:35:07.6590307Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.268 s -- in dev.recondesk.EvidenceDecisionTest
+2026-12-12T01:35:11.8261427Z [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.166 s -- in dev.recondesk.ImportTest
+2026-12-12T01:35:11.8547322Z [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in dev.recondesk.MatchReportTest
+2026-12-12T01:35:12.2026660Z [INFO] Tests run: 57, Failures: 0, Errors: 0, Skipped: 0
+2026-12-12T01:35:13.5090881Z [INFO] BUILD SUCCESS
+2026-12-12T01:35:13.5115449Z [INFO] Total time:  01:35 min
+2026-12-12T01:35:23.7436929Z                     | Initial total | 499.60 kB |               105.02 kB
+2026-12-12T01:37:14.8594280Z   7 passed (11.9s)
+2026-12-12T01:37:35.2661427Z Verified 27 replay actions and 10 checks. Saved journal counts: [ 1, 1, 5, 5 ]
+2026-12-12T01:38:07.3186304Z Flyway V8, 11 public tables, SHA-256 1b185041e61b85a4259d648773a4832ba6dbde62307ecc96d6c5223724849401
+2026-12-12T01:38:10.9665550Z Truncated archive refused by SHA-256 and pg_restore, target still empty
+2026-12-12T01:38:22.4231918Z Target provision 3.08s, negative controls 0.17s, restore 0.18s, startup and validation 11.27s, target total 14.71s
+2026-12-12T01:38:22.4233811Z Both reports byte-identical with matching digests, pending key intact, same owner and audit. Viewer 403 and foreign 404 checks passed.
+2026-12-12T01:38:22.4234853Z Claim published and projected, decision pending, one open INVALID_EVENT quarantine row restored
+2026-12-12T01:38:22.7775052Z Target-only import and claim wrote new evidence, audit and pending outbox rows
+2026-12-12T01:38:23.4421302Z Source online and unchanged, post-dump report present only on source
+2026-12-12T01:38:25.0008105Z PASS in 49.61s including build and cleanup. Temporary archive removed.

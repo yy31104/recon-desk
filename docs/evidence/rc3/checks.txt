@@ -1,0 +1,54 @@
+RC3 local verification · JDK 21, real PostgreSQL and Kafka in Testcontainers
+./mvnw -B -ntp -o clean verify
+Claim race 01 case=fcb19d15-ded4-4126-bc82-88a1746bb23a alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 02 case=72d8af55-2cb3-42bd-a1d5-94f6ac0beaf9 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 03 case=9ce2a7cf-4167-49c1-bdf2-5933e288c120 alex=409 sam=200 owner=reviewer-sam events=1
+Claim race 04 case=91903e4c-a7f6-4c44-bc45-6e1bdb0839f1 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 05 case=9737dcf6-7f7a-4776-993e-d226bf96d646 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 06 case=422d23a1-be2b-4599-99d8-493099e79945 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 07 case=a08e39d6-3ae1-48fa-a465-3f5ae2aaece2 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 08 case=ab398e46-ad51-4dbe-92e9-5938d8f59af2 alex=409 sam=200 owner=reviewer-sam events=1
+Claim race 09 case=ebea3533-d4c0-432b-9122-7aed56ea4edf alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 10 case=5e256979-b5a9-4457-ba8b-60746006f172 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 11 case=a8ddf84f-125d-47f1-9304-d3d2919299d2 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 12 case=db4f00e2-61b9-46bc-a0ba-842ff8974c27 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 13 case=e34895e5-6251-4230-bf6b-0a3df21f201a alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 14 case=ea474dd5-5904-467a-b8ac-0d5b82c11c1d alex=409 sam=200 owner=reviewer-sam events=1
+Claim race 15 case=1aebdc6d-7a39-45b7-bef9-8c20d2fca2f3 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 16 case=0c3fd59c-0f16-4009-b4ed-c2da2753fcb1 alex=409 sam=200 owner=reviewer-sam events=1
+Claim race 17 case=f9d5a016-e5d2-4684-86cf-67cc80515472 alex=200 sam=409 owner=reviewer-alex events=1
+Claim race 18 case=76e06371-0259-4c70-909e-4664fa921e46 alex=409 sam=200 owner=reviewer-sam events=1
+Claim race 19 case=21602637-1cc1-4567-87ae-261cb6dc6db4 alex=409 sam=200 owner=reviewer-sam events=1
+Claim race 20 case=e505fbf4-abd2-4c3d-91fc-d7497d70fbae alex=409 sam=200 owner=reviewer-sam events=1
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.65 s -- in dev.recondesk.OwnershipTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.818 s -- in dev.recondesk.EvidenceDecisionTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.467 s -- in dev.recondesk.MonitoringTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in dev.recondesk.MatchReportTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.739 s -- in dev.recondesk.QueueTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 35.70 s -- in dev.recondesk.ReviewQuarantineTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 46.54 s -- in dev.recondesk.ReviewEventsTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 32.63 s -- in dev.recondesk.EvidenceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.83 s -- in dev.recondesk.ImportTest
+[INFO] Tests run: 57, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:41 min
+
+cd web && npm run build
+                    | Initial total | 499.60 kB |               105.02 kB
+
+node simulation/run.mjs --e2e
+
+Running 7 tests using 1 worker
+
+  ✓  1 e2e/review.spec.ts:61:5 › anonymous requests are rejected and a separate workspace has an empty queue (1.1s)
+  ✓  2 e2e/review.spec.ts:69:5 › a failed queue read can be retried from the keyboard (1.1s)
+  ✓  3 e2e/review.spec.ts:90:5 › a viewer can follow both evidence links but cannot change the case (490ms)
+  ✓  4 e2e/review.spec.ts:129:5 › two reviewers see conflicts, keep drafts and verify the committed history (1.3s)
+  ✓  5 e2e/review.spec.ts:200:5 › independent queue pages preserve the selected draft across imports (971ms)
+  ✓  6 e2e/review.spec.ts:257:5 › a late import blocks the decision and keeps off-page evidence and notes intact (2.2s)
+  ✓  7 e2e/review.spec.ts:338:5 › a lost response after commit is reconciled by reading history without a second write (721ms)
+
+  7 passed (9.1s)
+node simulation/run.mjs --replay
+node simulation/verify.mjs docs/evidence/rc3/candidate
+Verified 27 replay actions and 10 checks. Saved journal counts: [ 1, 1, 5, 5 ]

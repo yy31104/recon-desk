@@ -1,0 +1,58 @@
+[
+  {
+    "category": "MISSING_INTERNAL",
+    "object_id": "40000000-0000-4000-8000-000000000003",
+    "owner": "reviewer-alex",
+    "version": 1,
+    "actor": "reviewer-alex",
+    "state": "CLAIMED",
+    "reason": null,
+    "statement_version": 1,
+    "digest": "d4831318e538147561e00c3493002ec12c689a7f599339cc6c25145d6ec70109",
+    "ordinal": 0,
+    "expected": 1,
+    "actual": 0
+  },
+  {
+    "category": "MISSING_INTERNAL",
+    "object_id": "40000000-0000-4000-8000-000000000003",
+    "owner": "reviewer-alex",
+    "version": 2,
+    "actor": "reviewer-alex",
+    "state": "ESCALATED",
+    "reason": "Inventory: 1 expected journal entry, 0 in the export. Please verify the posting before closing.",
+    "statement_version": 1,
+    "digest": "d4831318e538147561e00c3493002ec12c689a7f599339cc6c25145d6ec70109",
+    "ordinal": 0,
+    "expected": 1,
+    "actual": 0
+  },
+  {
+    "category": "MISSING_INTERNAL",
+    "object_id": "40000000-0000-4000-8000-000000000004",
+    "owner": "reviewer-sam",
+    "version": 1,
+    "actor": "reviewer-sam",
+    "state": "CLAIMED",
+    "reason": null,
+    "statement_version": 1,
+    "digest": "74a9a8f8d20e3095efa4c9c5613256c9c0d601dd3f5e5754a6d361e499d9fb32",
+    "ordinal": 1,
+    "expected": 5,
+    "actual": 0
+  },
+  {
+    "category": "MISSING_INTERNAL",
+    "object_id": "40000000-0000-4000-8000-000000000004",
+    "owner": "reviewer-sam",
+    "version": 2,
+    "actor": "reviewer-sam",
+    "state": "ESCALATED",
+    "reason": "Statement 1 shows five expected entries. Investigate the export before closing.",
+    "statement_version": 1,
+    "digest": "74a9a8f8d20e3095efa4c9c5613256c9c0d601dd3f5e5754a6d361e499d9fb32",
+    "ordinal": 1,
+    "expected": 5,
+    "actual": 0
+  }
+]

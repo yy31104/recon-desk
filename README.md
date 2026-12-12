@@ -4,9 +4,9 @@ Two reviewers see the same missing journal entry. One claims it. The other has a
 
 **Java 21 · Spring Boot 4.2 · PostgreSQL 18 · Angular 22**
 
-[Release evidence](docs/evidence/RC2.md) · [Passing GitHub Actions run](https://github.com/yy31104/recon-desk/actions/runs/48910086427) · [Query plans](docs/evidence/Queue.md) · [Kafka recovery](docs/evidence/Events.md) · [Grafana](docs/evidence/Monitoring.md)
+[One-page summary](docs/Recon-Desk.pdf) · [Offline interactive case study](docs/Recon-Desk.html) · [RC3 verification](docs/evidence/RC3.md) · [Private CI run](https://github.com/yy31104/recon-desk/actions/runs/48913560747)
 
-![A decision tied to the second observation and its five expected entries, with the original report, two audit events and one pending payment](docs/evidence/rc2/decision.png)
+![A review tied to the second row, with five expected entries, the source report and two audit events](docs/evidence/rc3/decision.png)
 
 ## Start locally
 
@@ -38,10 +38,10 @@ Keep both files private. Stop with `./demo.sh down` or `./demo.sh full down`. To
 
 ## Engineering decisions
 
-* **Atomic review.** Spring Security supplies the workspace and actor. A conditional SQL update, an audit insert and an outbox insert commit together. One open version can have only one successful owner. Late evidence may append without reopening a case.
-* **Precise evidence.** A report may have multiple observations for one case. Drafts and decisions identify the case, report and stored ordinal. Leaving out the ordinal is allowed only for a unique match. A full tab reload discards unsaved drafts.
-* **Bounded reads.** JDBC reads two independent indexed queues. Spring Data JPA reads a single case. Each list returns 25 rows by default, up to 100. The pending queue trades extra writes and storage for a predictable lookup. A case's detail still includes all its observations.
-* **Delivery.** A worker retries unpublished rows in case order. A Kafka consumer advances the local projection only for higher versions. PostgreSQL remains the source of truth. Disabled workers leave pending events in storage. There is no pruning policy.
+* **Atomic review.** Spring Security supplies the workspace and actor. A conditional SQL update, an audit insert and an outbox insert commit together. One open version can have only one successful owner. An import advances the evidence revision under the same row lock. Decisions based on stale evidence fail with 409. Later reports leave a completed decision intact.
+* **Precise evidence.** A report may have multiple observations for one case. Drafts and decisions identify the case, report and stored ordinal. History links back to a specific observation even if it is now on a different page. The source position is tracked separately from lock ordering. A full tab reload discards unsaved drafts.
+* **Bounded reads.** JDBC reads two independent indexed queues. Spring Data JPA reads a single case. Each list returns 25 rows by default, up to 100. The pending queue trades extra writes and storage for a predictable lookup. The [evidence reader](docs/evidence/Evidence.md) pages through observations and can pin a single off-page selection.
+* **Delivery.** A worker retries unpublished rows in case order. A Kafka consumer advances the local projection only for higher versions. PostgreSQL remains the source of truth. Rejected records enter [durable quarantine](docs/evidence/Quarantine.md) before offset commit. Disabled workers leave pending events in storage. There is no pruning policy.
 
 ## Verify
 
@@ -55,9 +55,17 @@ node simulation/run.mjs --replay
 node simulation/verify.mjs
 ```
 
-[Local results](docs/evidence/rc2/checks.txt) show **48 Java tests**, **20 independent claim races** within that suite, **5 Chromium tests** and **10 synthetic replay checks**. At depth 94,975 in a 100,000-case workspace, median JDBC time was 1.178 ms with a cursor and 20.673 ms with OFFSET. See the [benchmark conditions](docs/evidence/Queue.md) and [rollback across five migrations](ops/rehearsal/rc2-results.txt).
+[Local results](docs/evidence/rc3/checks.txt) show **57 Java tests**, including 20 independent claim races, **7 Chromium scenarios** and **10 synthetic replay checks**. The first run downloads dependencies. After unpacking a release ZIP, `node simulation/verify.mjs docs/evidence/rc3/candidate` recomputes the saved checks with Node alone.
 
-The [workflow](.github/workflows/ci.yml) supports manual runs. After initial creation of main, automatic runs require the repository variable `AUTO_CI=true`. Check the private repository's included allowance before enabling them. There is no automatic cloud deployment.
+| Additional local exercise | Evidence |
+| --- | --- |
+| 800 paginated reads and 25 concurrent imports | [HTTP latency and order checks](docs/evidence/Concurrency.md) · [Earlier JDBC comparison](docs/evidence/Queue.md) |
+| 50,000 observations in one case | [Index plans and cursor contract](docs/evidence/Evidence.md) |
+| Kafka redelivery, stale events and malformed records | [Delivery](docs/evidence/Events.md) · [Quarantine](docs/evidence/Quarantine.md) |
+| Live alert and acknowledgement | [12 Grafana panels and 16 queries](docs/evidence/AlertDrill.md) · [Setup](docs/evidence/Monitoring.md) |
+| Eight Flyway migrations, application rollback and independent restore | [Upgrade log](ops/rehearsal/rc3-results.txt) · [Recovery drill](docs/evidence/Recovery.md) |
+
+The [workflow](.github/workflows/ci.yml) supports manual runs. For a new release, regenerate the manifest with `sh docs/evidence/verify-inputs.sh` and update its digest in `ops/local_readiness.py` before verification. After initial creation of main, automatic runs require the repository variable `AUTO_CI=true`. Check the private repository's included allowance before enabling them. There is no automatic cloud deployment.
 
 ## Scope
 
