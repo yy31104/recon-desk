@@ -1,0 +1,10 @@
+# Overlay for the temporary copy only. A candidate cannot take the app port.
+services:
+  app:
+    image: ${SERVING_IMAGE:?Run the rehearsal script}
+  candidate:
+    extends:
+      file: compose.yaml
+      service: app
+    image: ${CANDIDATE_IMAGE:?Run the rehearsal script}
+    ports: !reset []
