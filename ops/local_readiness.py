@@ -1,4 +1,4 @@
-"""Read-only preflight of a freshly seeded local RC2 demo. No cloud client or external URL."""
+"""Read-only preflight of a freshly seeded local RC3 demo. No cloud client or external URL."""
 import argparse
 import base64
 import hashlib
@@ -10,7 +10,7 @@ import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = 'f62f1cda2ef2cd1d5bcd71c0254ae889ec9812d704ebbb0a1529098b4e09d97c'
+MANIFEST = '2f71f49e8c8014aa1069e6315e27507e296e6b8f5ee36e29be631efe4c971f17'
 
 
 def check(ok, message):
@@ -19,12 +19,12 @@ def check(ok, message):
 
 
 def verify_inputs():
-    manifest = (ROOT / 'docs/evidence/RC2.sha256').read_bytes()
-    check(hashlib.sha256(manifest).hexdigest() == MANIFEST, 'Wrong RC2 manifest')
+    manifest = (ROOT / 'docs/evidence/RC3.sha256').read_bytes()
+    check(hashlib.sha256(manifest).hexdigest() == MANIFEST, 'Wrong RC3 manifest')
     for entry in manifest.decode().splitlines():
         digest, name = entry.split('  ', 1)
         check(hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, f'Changed input: {name}')
-    print(f'Build: {len(manifest.splitlines())} RC2 inputs verified')
+    print(f'Build: {len(manifest.splitlines())} RC3 inputs verified')
 
 
 def main():
@@ -89,7 +89,9 @@ def main():
     events = json.loads(get(path + '/history', 'viewer'))
     check(detail['investigation'] == case and len(detail['observations']) == 1 and events == [],
           'Expected one observation and no prior actions')
-    check(detail['observations'][0].get('ordinal') == 0, 'Expected RC2 observation identity')
+    check(detail['observations'][0].get('ordinal') == 0, 'Expected RC3 observation identity')
+    check(detail['observations'][0].get('sourceIndex') == 0 and detail.get('evidenceRevision') == 1,
+          'Expected the original issue position and first evidence revision')
     check(json.loads(get('/cases', 'reviewer-other')) == {'cases': [], 'pending': []}, 'Unexpected isolated queue')
     for endpoint in (path, path + '/history'):
         get(endpoint, 'reviewer-other', 404)
@@ -106,12 +108,15 @@ def main():
         check(running == {'db', 'app', 'kafka', 'prometheus', 'grafana'}, 'Expected five running services')
         accounts['operator'] = 'GRAFANA_PASSWORD'
         dashboard = json.loads(get('/api/dashboards/uid/recon-desk', 'operator', target=local_port('grafana', '3000')))
-        check(len(dashboard['dashboard']['panels']) == 11, 'Grafana dashboard missing')
-        for metric in ('up{job="recon-desk"}', 'recon_events_enabled', 'recon_sample_up'):
+        check(len(dashboard['dashboard']['panels']) == 12, 'Grafana dashboard missing')
+        check(any(panel['title'] == 'Open quarantine' for panel in dashboard['dashboard']['panels']),
+              'Missing quarantine status')
+        for metric in ('up{job="recon-desk"}', 'recon_events_enabled', 'recon_sample_up', 'recon_consumer_quarantine_open'):
             query = 'http://localhost:9090/api/v1/query?query=' + urllib.parse.quote(metric)
             rows = json.loads(compose_read('exec', '-T', 'prometheus', 'wget', '-qO-', query))['data']['result']
-            check(len(rows) == 1 and float(rows[0]['value'][1]) == 1, f'Check failed: {metric}')
-        print('Stack: five services running, authenticated Grafana dashboard with 11 panels, scrape and sampler up')
+            check(len(rows) == 1 and float(rows[0]['value'][1]) == (0 if metric.endswith('quarantine_open') else 1),
+                  f'Check failed: {metric}')
+        print('Stack: five services running, authenticated Grafana dashboard with 12 panels, scrape and sampler up, quarantine clear')
     print('Local readiness passed. Cloud approval, deployment, cost and managed rollback remain unverified.')
 
 

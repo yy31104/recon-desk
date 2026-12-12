@@ -36,6 +36,15 @@ jobs:
       - name: Check synthetic fixture integrity
         working-directory: fixtures/ledgerops
         run: sha256sum -c SHA256SUMS
+      - name: Check release inputs and alert behavior
+        run: |
+          sh docs/evidence/verify-inputs.sh | cmp - docs/evidence/RC3.sha256
+          promtool() {
+            docker run --rm --entrypoint /bin/promtool --workdir /etc/prometheus \
+              --volume "$PWD/ops/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 "$@"
+          }
+          promtool check config prometheus.yml
+          promtool test rules rules.test.yml
       - name: Verify the API with PostgreSQL and Kafka Testcontainers
         run: ./mvnw -B -ntp clean verify
       - name: Build Angular and install Chromium
@@ -50,3 +59,5 @@ jobs:
         run: |
           node simulation/run.mjs --replay
           node simulation/verify.mjs
+      - name: Restore a fresh PostgreSQL instance and verify the recovered application
+        run: python3 -u ops/recovery/run.py

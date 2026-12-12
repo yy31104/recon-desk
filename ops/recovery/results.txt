@@ -1,0 +1,18 @@
+python3 -u ops/recovery/run.py at 2026-12-12T01:26:40+00:00
+source project rdc1503d702a8816bae3 checked empty
+Source and target image sha256:38c13112a0e3fa5070df84852dd2d75a3060c16e1488ccd0dbe3b8670337102b
+target project rdc1dc96f9d54b5f5787 checked empty
+PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2), DB 8eddb27a0ceb, volume rdc1503d702a8816bae3_data, cluster 7718222885131014187
+Case 5dfc7ca2-3a77-408a-949d-0b7778361156 claimed, projected via Kafka and escalated with workers paused
+Flyway V8, 11 public tables, SHA-256 1da0af3355d6558e245fdaef61203a891635add23f467b7c7a82816e88911e64
+pg_dump 34269 bytes in 0.18s, SHA-256 208bbea401d1994b7ea92770aebf279d226e69a9b21ca1bacb3e63810fd0a8f8
+PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2), DB f0e612bf6a20, volume rdc1dc96f9d54b5f5787_data, cluster 7718222998400434218
+Truncated archive refused by SHA-256 and pg_restore, target still empty
+Target provision 3.45s, negative controls 0.25s, restore 0.25s, startup and validation 8.62s, target total 12.57s
+Both reports byte-identical with matching digests, pending key intact, same owner and audit. Viewer 403 and foreign 404 checks passed.
+Claim published and projected, decision pending, one open INVALID_EVENT quarantine row restored
+Target-only import and claim wrote new evidence, audit and pending outbox rows
+Source online and unchanged, post-dump report present only on source
+Cleanup verified: 0 project containers, networks, volumes or temporary image tags
+Cleanup verified: 0 project containers, networks, volumes or temporary image tags
+PASS in 44.16s including build and cleanup. Temporary archive removed.

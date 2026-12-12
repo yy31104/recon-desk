@@ -1,4 +1,4 @@
-"""Rehearse RC1 -> additive V3 or full RC2 -> RC1 on one disposable local volume."""
+"""Rehearse RC1 -> additive V3, frozen RC2 or current RC3 -> RC1 on one disposable local volume."""
 
 import argparse
 import hashlib
@@ -39,26 +39,32 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def copy_rc1(work):
-    manifest = (ROOT / 'docs/evidence/RC1.sha256').read_bytes()
-    check(sha(manifest) == RC1, 'Expected the original J3 manifest')
+def copy_release(work, number=1):
+    name = f'recon-desk-0.{number}.0-RC{number}'
+    original_zip = ROOT / f'release/{name}.zip'
+    prefix = 'recon-desk/' if number == 1 else name + '/'
+    revision = BASE_COMMIT if number == 1 else '95bdc7adcd1e3404384803d9437f6a4c5accb101'
+    expected_hash = RC1 if number == 1 else 'f62f1cda2ef2cd1d5bcd71c0254ae889ec9812d704ebbb0a1529098b4e09d97c'
+    manifest = (ROOT / f'docs/evidence/RC{number}.sha256').read_bytes()
+    check(sha(manifest) == expected_hash, f'Expected frozen RC{number} manifest')
     entries = manifest.decode().splitlines()
     for line in entries:
         expected, name = line.split('  ', 1)
         target = work / name
         target.parent.mkdir(parents=True, exist_ok=True)
         # A full clone contains the frozen baseline. The offline release bundles its ZIP.
-        original_zip = ROOT / 'release/recon-desk-0.1.0-RC1.zip'
         if original_zip.is_file():
             with ZipFile(original_zip) as archive:
-                target.write_bytes(archive.read('recon-desk/' + name))
+                target.write_bytes(archive.read(prefix + name))
         else:
             target.write_bytes(subprocess.check_output(
-                ['git', 'show', BASE_COMMIT + ':' + name], cwd=ROOT))
-        check(sha(target.read_bytes()) == expected, f'RC1 input changed: {name}')
+                ['git', 'show', revision + ':' + name], cwd=ROOT))
+        check(sha(target.read_bytes()) == expected, f'RC{number} input changed: {name}')
         if name in ('mvnw', 'demo.sh'):
             target.chmod(0o755)
-    print(f'RC1 manifest SHA-256 {RC1}, {len(entries)} verified inputs')
+    print(f'RC{number} manifest SHA-256 {expected_hash}, {len(entries)} verified inputs')
+    if number != 1:
+        return
     for path in [Path(__file__), HERE / 'gate.yaml', *sorted((work / MIGRATIONS).glob('V*.sql')), BROKEN, INDEX]:
         print(f'{path.name} SHA-256 {sha(path.read_bytes())}')
 
@@ -227,7 +233,7 @@ class Rehearsal:
         destination.unlink()
         return self.identify(tag)
 
-    def exercise(self, rc2):
+    def exercise(self, version):
         start = time.monotonic()
         output = self.run('./demo.sh', 'up', timeout=900)
         check(all(f'{name} imported (201)' in output for name in ('provider_ahead', 'unassigned')), 'Seed failed')
@@ -260,29 +266,40 @@ class Rehearsal:
               f'original A session and claim intact ({time.monotonic() - start:.2f}s)')
 
         start = time.monotonic()
-        if rc2:
+        if version >= 5:
             check(INDEX.read_bytes() == (ROOT / MIGRATIONS / INDEX.name).read_bytes(), 'V3 differs from rehearsal')
-            self.run('docker', 'build', '--tag', self.tags['b'], str(ROOT), timeout=900)
+            directory = ROOT
+            if version == 5:
+                directory = self.work / 'rc2'
+                copy_release(directory, 2)
+            self.run('docker', 'build', '--tag', self.tags['b'], str(directory), timeout=900)
             b = self.identify('b')
         else:
             b = self.build(INDEX, 'b')
-        version = 5 if rc2 else 3
         check(b != a, 'B must be distinct from A')
         self.stage('b', b)
         upgraded = self.schema(version)
-        if rc2:
+        if version >= 5:
             check(self.sql('SELECT (SELECT count(*) FROM pending_queue), (SELECT count(*) FROM review_outbox)'
                            ) == '1|1', 'V4 or V5 backfill failed')
-            print('RC2: V4 backfilled one pending key and V5 backfilled the existing claim')
+            print('V4 backfilled one pending key and V5 backfilled the existing claim')
         check(upgraded.startswith(baseline + '\n') and self.container('app') == original
               and alex.get(path)['investigation'] == claimed, 'Live A could not read the upgraded schema')
         self.env['SERVING_IMAGE'] = self.tags['b']
         self.up('app')
         check(self.inspect(self.container('app'), '{{.Image}}') == b and self.schema(version) == upgraded, 'B mismatch')
         reviewer, same_path, decision = access(self.base, passwords, 1)
-        if rc2:
+        if version >= 5:
             first_event[0]['ordinal'] = 0
             decision['ordinal'] = 0
+        if version == 8:
+            first_event[0]['evidenceRevision'] = None
+            decision['evidenceRevision'] = 1
+            inherited = reviewer.get(path)
+            check(inherited['evidenceRevision'] == 1 and inherited['observations'][0]['sourceIndex'] is None
+                  and self.sql('SELECT count(*) FROM review_event_quarantine') == '0',
+                  'Backfill, legacy position or quarantine mismatch')
+            print('V6 backfilled one observation, V7 quarantine empty, V8 legacy snapshot unknown')
         check(same_path == path and decision['reportId'] == payload['reportId']
               and reviewer.get(path)['investigation'] == claimed and reviewer.get(path + '/history') == first_event,
               'B did not inherit claim and evidence')
@@ -313,13 +330,18 @@ class Rehearsal:
         restored = self.container('app')
         check(restored != original and self.inspect(restored, '{{.Image}}') == a, 'Rollback did not cold-start A')
         rollback, same_path, _ = access(self.base, passwords, 2)
-        if rc2:
+        if version == 8:
+            check(detail.pop('evidenceRevision') == 1 and detail['observations'][0].pop('sourceIndex') is None
+                  and [event.pop('evidenceRevision') for event in history] == [None, 1],
+                  'Evidence snapshot mismatch')
+            print('V8 preserved the old claim and stored evidence revision 1 with the new decision')
+        if version >= 5:
             # RC1 omits the ordinal on reads. Check it before comparing the common fields.
             check(len(detail['observations']) == 1 and detail['observations'][0].pop('ordinal') == 0
-                  and [event.pop('ordinal') for event in history] == [0, 0], 'RC2 ordinal mismatch')
+                  and [event.pop('ordinal') for event in history] == [0, 0], 'Stored ordinal mismatch')
             check(self.sql('SELECT count(*) FROM review_outbox o JOIN case_events e USING (case_id, version) '
                            'WHERE e.ordinal=0 AND o.published_at IS NULL') == '2', 'Lost outbox or ordinal')
-            print('RC2: both stored ordinals were 0, two unpublished rows retained with Kafka disabled')
+            print('Both stored ordinals were 0, two unpublished rows retained with Kafka disabled')
         check(same_path == path and rollback.get(path) == detail and rollback.get(path + '/history') == history
               and self.schema(version) == upgraded and self.sql(query) == audit, 'Rollback mismatch')
         print(f'Cold A: original image, same DB container/volume, V{version} retained, matching common detail, '
@@ -330,14 +352,16 @@ class Rehearsal:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--rc2', action='store_true', help='Use the current application and V1–V5 as revision B')
+    releases = parser.add_mutually_exclusive_group()
+    releases.add_argument('--rc2', action='store_true', help='Use frozen RC2 and V1–V5 as revision B')
+    releases.add_argument('--rc3', action='store_true', help='Use current RC3 and V1–V8 as revision B')
     args = parser.parse_args()
-    print('Command: python3 -u ops/rehearsal/run.py' + (' --rc2' if args.rc2 else ''))
+    print('Command: python3 -u ops/rehearsal/run.py' + (' --rc3' if args.rc3 else ' --rc2' if args.rc2 else ''))
     print('UTC start: ' + datetime.now(timezone.utc).isoformat(timespec='seconds'))
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='recon-c1-') as name:
         work = Path(name)
-        copy_rc1(work)
+        copy_release(work)
         task = Rehearsal(work)
         host = task.run('docker', 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}')
         check(host.startswith('unix://') and task.env.get('DOCKER_HOST', host).startswith('unix://'),
@@ -346,7 +370,7 @@ def main():
               + ', Compose ' + task.run('docker', 'compose', 'version', '--short'))
         task.ensure_absent()
         try:
-            task.exercise(args.rc2)
+            task.exercise(8 if args.rc3 else 5 if args.rc2 else 3)
         finally:
             task.clean()
     print(f'PASS in {time.monotonic() - started:.2f}s including cleanup. Temporary source and credentials removed.')
