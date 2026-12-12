@@ -1,57 +1,64 @@
 # Recon Desk
 
-A provider reports a payout. The ledger export contains zero of the one expected journal entries. Two reviewers open the discrepancy at once. Who can decide it, and which report informed that decision?
+Two reviewers see the same missing journal entry. One claims it. The other has already drafted a decision. Recon Desk keeps the draft, rejects the stale write and records which observation the owner used. It imports synthetic LedgerOps reports and never changes the source ledger or moves money.
 
-Recon Desk imports **synthetic LedgerOps match reports** and keeps a review history. It has no banking connection, access to the source ledger or authority to move money.
+**Java 21 · Spring Boot 4.2 · PostgreSQL 18 · Angular 22**
 
-![An open investigation showing the expected and observed journal counts, a separate pending payment and the review controls](docs/evidence/review.png)
+[Release evidence](docs/evidence/RC2.md) · [Passing GitHub Actions run](https://github.com/yy31104/recon-desk/actions/runs/48910086427) · [Query plans](docs/evidence/Queue.md) · [Kafka recovery](docs/evidence/Events.md) · [Grafana](docs/evidence/Monitoring.md)
+
+![A decision tied to the second observation and its five expected entries, with the original report, two audit events and one pending payment](docs/evidence/rc2/decision.png)
 
 ## Start locally
 
-Use a POSIX shell, curl, OpenSSL and running Docker with BuildKit and modern Compose v2 or later. Allow port 18080 on loopback. The first build needs internet access to public images and package registries. No host JDK or Node installation is needed for the demo.
+Use a POSIX shell, OpenSSL, curl and a running Docker Engine with BuildKit and recent Docker Compose. The first run downloads images and dependencies. Docker builds the Angular bundle and Java application. Choose one command in a fresh checkout.
 
-```sh
-./demo.sh up
-```
+| Command | Services | Browser | Generated password file |
+| --- | --- | --- | --- |
+| `./demo.sh up` | App and PostgreSQL | [Review desk](http://127.0.0.1:18080/) | `.env` |
+| `./demo.sh full up` | App, PostgreSQL, Kafka, Prometheus and Grafana | [Review desk](http://127.0.0.1:18082/) · [Dashboard](http://127.0.0.1:13000/d/recon-desk) | `.env.full` |
 
-Open [Recon Desk](http://127.0.0.1:18080/). The command generates local passwords in the ignored, owner-readable `.env`, starts PostgreSQL 18, applies Flyway migrations and posts two original reports. Keep that file private. The first local build took 65.56 s with base images already present. A clean RC1 directory with cached dependencies took 23.695 s. Allow extra time for downloads before presenting.
+The full demo has a separate Compose project, passwords and database volume. Use it alongside an older checkout to leave the existing database untouched. The basic command upgrades an existing basic database in place. Both start commands seed one open investigation and one pending settlement. Replays preserve saved decisions. The screenshot above is from a later, multi-observation test.
 
-| Login | Local password variable | Use |
+| User | Variable in the selected file | Access |
 | --- | --- | --- |
 | reviewer-alex | ALEX_PASSWORD | Claim and decide |
 | reviewer-sam | SAM_PASSWORD | Competing reviewer |
-| viewer | VIEWER_PASSWORD | Read-only access |
-| reviewer-other | OTHER_PASSWORD | Empty, separate workspace |
+| viewer | VIEWER_PASSWORD | Read only |
+| reviewer-other | OTHER_PASSWORD | Separate workspace |
+| operator | GRAFANA_PASSWORD | Grafana only, full mode |
+
+Keep both files private. Stop with `./demo.sh down` or `./demo.sh full down`. To start over, **`./demo.sh reset --yes` or `./demo.sh full reset --yes` deletes the selected demo's volumes and generated credentials**. Never reuse these commands on a shared database.
 
 ## Three-minute demo
 
-1. **0:00–0:45** — Sign in as Alex and Sam in separate browser profiles, or use one private window. Both should see the same open case. Show the journal count, open **Source JSON** and point out the separate **Pending settlement** report with an empty issues array.
-2. **0:45–1:30** — Type a draft reason as Sam. Click **Claim case** as Alex. Without refreshing Sam's page, click **Claim case** as Sam. The server returns 409. Click **Refresh case**. Alex owns it and Sam's draft is still visible.
-3. **1:30–2:20** — As Alex, select **Escalate**, enter “Provider reports a payout but the journal entry is missing.” and click **Record decision**. Reload. The two events identify the reviewer and link to the original evidence.
-4. **2:20–3:00** — Refresh Sam's queue. Sign in as viewer to show the same history without write controls. The decision changed only the investigation.
+1. **0:00–0:45** — Sign in as Alex and Sam in separate browser profiles. Compare expected 1 with observed 0. Open the source JSON. The separate pending report has an empty issues array and an unassigned payment.
+2. **0:45–1:30** — Type a draft as Sam. Claim as Alex. Try claiming from Sam's stale page. The API returns 409. Refresh the case. Alex owns it and Sam's draft is still visible.
+3. **1:30–2:15** — As Alex, choose Escalate and record a reason. Reload the page. Both events name the reviewer and identify the evidence. The pending payment remains outstanding.
+4. **2:15–3:00** — Sign in as viewer to inspect the history without write controls. In full mode, open Grafana and check scrape health, delivery backlog and the database pool. Give the first scrape a few seconds.
 
-`./demo.sh down` stops the project and retains data. Running `./demo.sh up` again replays the seeds safely. For a fresh demo, **`./demo.sh reset --yes` deletes this Compose project's database volume and generated credentials**. Then run the start command again.
+## Engineering decisions
 
-## Design and verification
+* **Atomic review.** Spring Security supplies the workspace and actor. A conditional SQL update, an audit insert and an outbox insert commit together. One open version can have only one successful owner. Late evidence may append without reopening a case.
+* **Precise evidence.** A report may have multiple observations for one case. Drafts and decisions identify the case, report and stored ordinal. Leaving out the ordinal is allowed only for a unique match. A full tab reload discards unsaved drafts.
+* **Bounded reads.** JDBC reads two independent indexed queues. Spring Data JPA reads a single case. Each list returns 25 rows by default, up to 100. The pending queue trades extra writes and storage for a predictable lookup. A case's detail still includes all its observations.
+* **Delivery.** A worker retries unpublished rows in case order. A Kafka consumer advances the local projection only for higher versions. PostgreSQL remains the source of truth. Disabled workers leave pending events in storage. There is no pruning policy.
 
-Angular 22 runs on the same origin as one Java 21 Spring Boot service. Spring Security supplies identity and workspace. Spring Data JPA reads the queue. Conditional PostgreSQL updates and the corresponding audit inserts commit together. **One open version can have only one successful owner.** A stale update returns 409 without writing an event. The client preserves the draft and requires explicit refresh.
+## Verify
 
-The [local RC1 run](docs/evidence/RC1-tests.txt) passed 37 Java checks, including 20 independent two-reviewer races with exactly one winner each. Four Chromium tests passed against the packaged app in 2.4 s. The [CI workflow](.github/workflows/ci.yml) has not run on a hosted runner.
+Use JDK 21, Docker and Node 24.15+ within the 24.x line. The browser runner creates and removes a separate Compose project per command. It never uses the active demo credentials.
 
 ```sh
-# Java 21 and Docker. Each integration suite provisions a disposable database.
-./mvnw -B clean verify
-
-# Node 24.15+ within the 24.x line. Start with a fresh OPEN demo.
-cd web
-npm ci
-npm run build
-npx playwright install chromium
-npm run e2e
+./mvnw -B -ntp clean verify
+(cd web && npm ci && npm run build && npx playwright install chromium)
+node simulation/run.mjs --e2e
+node simulation/run.mjs --replay
+node simulation/verify.mjs
 ```
 
-The browser tests leave the seed case escalated. They use the generated passwords and the default loopback URL. See [release evidence](docs/evidence/J3.md) for restart checks and the exact source revision.
+[Local results](docs/evidence/rc2/checks.txt) show **48 Java tests**, **20 independent claim races** within that suite, **5 Chromium tests** and **10 synthetic replay checks**. At depth 94,975 in a 100,000-case workspace, median JDBC time was 1.178 ms with a cursor and 20.673 ms with OFFSET. See the [benchmark conditions](docs/evidence/Queue.md) and [rollback across five migrations](ops/rehearsal/rc2-results.txt).
 
-**Tradeoff.** A case key stays reserved after a decision. A late report can add evidence without reopening a case. A genuinely recurring problem with the same key would require an explicit new-episode policy. Pending keys describe individual source snapshots. This small, unpaginated local queue has no SSO, automatic settlement tracking or upstream signature verification.
+The [workflow](.github/workflows/ci.yml) supports manual runs. After initial creation of main, automatic runs require the repository variable `AUTO_CI=true`. Check the private repository's included allowance before enabling them. There is no automatic cloud deployment.
 
-[Input contract](docs/contract.md) · [Capture, attribution and hashes](fixtures/ledgerops/README.md) · [Import checks](docs/evidence/J1.md) · [Decision checks and API examples](docs/evidence/J2.md) · [Mobile screenshot](docs/evidence/review-mobile.png)
+## Scope
+
+This is a local portfolio demonstration with synthetic data, in-memory application sessions and a single optional Kafka broker. The exercise measures specific operations. It establishes neither human satisfaction nor production capacity. [LedgerOps v1.3.1 inputs and attribution](fixtures/ledgerops/README.md) · [Contract](docs/contract.md) · [Historical RC1 checks](docs/evidence/J3.md) · [API examples](docs/evidence/J2.md)

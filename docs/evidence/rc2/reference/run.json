@@ -1,0 +1,8 @@
+{
+  "type": "synthetic",
+  "mode": "--reference",
+  "chromium": "153.0.8010.12",
+  "runTime": "2026-12-12T01:01:22.513Z",
+  "build": "c074a70a24b829dc05e6fec3d21096e47229dfda5689701d483819d497f7aefd",
+  "script": "2b30544fd1b568e4ed9872b59a27e5d618fb83c00dac37f9de1d0821b7e19fa0"
+}

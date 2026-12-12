@@ -1,5 +1,6 @@
-"""Rehearse RC1 -> additive V3 -> RC1 on one isolated local PostgreSQL volume."""
+"""Rehearse RC1 -> additive V3 or full RC2 -> RC1 on one disposable local volume."""
 
+import argparse
 import hashlib
 import http.cookiejar
 import json
@@ -15,11 +16,13 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from zipfile import ZipFile
 
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RC1 = '1c52bc3fc6322813cc444abadd2d6568da4f4f6bdd4f331740bab3d9f0cf14d7'
+BASE_COMMIT = '36b000923faa8842f766d045c0cec8669e2090ed'
 MIGRATIONS = Path('src/main/resources/db/migration')
 INDEX = HERE / 'V3__workspace_queue.sql'
 BROKEN = HERE / 'broken/V3__reject_candidate.sql'
@@ -44,8 +47,17 @@ def copy_rc1(work):
         expected, name = line.split('  ', 1)
         target = work / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / name, target)
+        # A full clone contains the frozen baseline. The offline release bundles its ZIP.
+        original_zip = ROOT / 'release/recon-desk-0.1.0-RC1.zip'
+        if original_zip.is_file():
+            with ZipFile(original_zip) as archive:
+                target.write_bytes(archive.read('recon-desk/' + name))
+        else:
+            target.write_bytes(subprocess.check_output(
+                ['git', 'show', BASE_COMMIT + ':' + name], cwd=ROOT))
         check(sha(target.read_bytes()) == expected, f'RC1 input changed: {name}')
+        if name in ('mvnw', 'demo.sh'):
+            target.chmod(0o755)
     print(f'RC1 manifest SHA-256 {RC1}, {len(entries)} verified inputs')
     for path in [Path(__file__), HERE / 'gate.yaml', *sorted((work / MIGRATIONS).glob('V*.sql')), BROKEN, INDEX]:
         print(f'{path.name} SHA-256 {sha(path.read_bytes())}')
@@ -179,7 +191,7 @@ class Rehearsal:
               [[str(i), 't'] for i in range(1, version + 1)], 'Unexpected Flyway history')
         objects = self.sql("""SELECT to_regclass('public.rejected_candidate_probe') IS NULL,
                               to_regclass('public.investigations_workspace_queue') IS NOT NULL""")
-        check(objects == ('t|t' if version == 3 else 't|f'), 'Unexpected probe or queue index')
+        check(objects == ('t|t' if version >= 3 else 't|f'), 'Unexpected probe or queue index')
         return rows
 
     def identify(self, tag):
@@ -215,7 +227,7 @@ class Rehearsal:
         destination.unlink()
         return self.identify(tag)
 
-    def exercise(self):
+    def exercise(self, rc2):
         start = time.monotonic()
         output = self.run('./demo.sh', 'up', timeout=900)
         check(all(f'{name} imported (201)' in output for name in ('provider_ahead', 'unassigned')), 'Seed failed')
@@ -248,16 +260,29 @@ class Rehearsal:
               f'original A session and claim intact ({time.monotonic() - start:.2f}s)')
 
         start = time.monotonic()
-        b = self.build(INDEX, 'b')
+        if rc2:
+            check(INDEX.read_bytes() == (ROOT / MIGRATIONS / INDEX.name).read_bytes(), 'V3 differs from rehearsal')
+            self.run('docker', 'build', '--tag', self.tags['b'], str(ROOT), timeout=900)
+            b = self.identify('b')
+        else:
+            b = self.build(INDEX, 'b')
+        version = 5 if rc2 else 3
         check(b != a, 'B must be distinct from A')
         self.stage('b', b)
-        upgraded = self.schema(3)
+        upgraded = self.schema(version)
+        if rc2:
+            check(self.sql('SELECT (SELECT count(*) FROM pending_queue), (SELECT count(*) FROM review_outbox)'
+                           ) == '1|1', 'V4 or V5 backfill failed')
+            print('RC2: V4 backfilled one pending key and V5 backfilled the existing claim')
         check(upgraded.startswith(baseline + '\n') and self.container('app') == original
-              and alex.get(path)['investigation'] == claimed, 'Live A could not read V3')
+              and alex.get(path)['investigation'] == claimed, 'Live A could not read the upgraded schema')
         self.env['SERVING_IMAGE'] = self.tags['b']
         self.up('app')
-        check(self.inspect(self.container('app'), '{{.Image}}') == b and self.schema(3) == upgraded, 'B mismatch')
+        check(self.inspect(self.container('app'), '{{.Image}}') == b and self.schema(version) == upgraded, 'B mismatch')
         reviewer, same_path, decision = access(self.base, passwords, 1)
+        if rc2:
+            first_event[0]['ordinal'] = 0
+            decision['ordinal'] = 0
         check(same_path == path and decision['reportId'] == payload['reportId']
               and reviewer.get(path)['investigation'] == claimed and reviewer.get(path + '/history') == first_event,
               'B did not inherit claim and evidence')
@@ -279,7 +304,7 @@ class Rehearsal:
                                   ALEX, event['state'], event['reason'] or '', payload['reportId']]
                   and datetime.fromisoformat(values[-1]) == datetime.fromisoformat(event['occurredAt'].replace('Z', '+00:00')),
                   'API and SQL disagree')
-        print(f'B: candidate healthy without host port, live A read v1 on V3, B decision 200 ESCALATED v2, '
+        print(f'B: candidate healthy without host port, live A read v1 on V{version}, B decision 200 ESCALATED v2, '
               f'2 API events match read-only SQL ({time.monotonic() - start:.2f}s)')
 
         start = time.monotonic()
@@ -288,16 +313,26 @@ class Rehearsal:
         restored = self.container('app')
         check(restored != original and self.inspect(restored, '{{.Image}}') == a, 'Rollback did not cold-start A')
         rollback, same_path, _ = access(self.base, passwords, 2)
+        if rc2:
+            # RC1 omits the ordinal on reads. Check it before comparing the common fields.
+            check(len(detail['observations']) == 1 and detail['observations'][0].pop('ordinal') == 0
+                  and [event.pop('ordinal') for event in history] == [0, 0], 'RC2 ordinal mismatch')
+            check(self.sql('SELECT count(*) FROM review_outbox o JOIN case_events e USING (case_id, version) '
+                           'WHERE e.ordinal=0 AND o.published_at IS NULL') == '2', 'Lost outbox or ordinal')
+            print('RC2: both stored ordinals were 0, two unpublished rows retained with Kafka disabled')
         check(same_path == path and rollback.get(path) == detail and rollback.get(path + '/history') == history
-              and self.schema(3) == upgraded and self.sql(query) == audit, 'Rollback mismatch')
-        print(f'Cold A: original image, same DB container/volume, V3 index retained, identical detail, '
+              and self.schema(version) == upgraded and self.sql(query) == audit, 'Rollback mismatch')
+        print(f'Cold A: original image, same DB container/volume, V{version} retained, matching common detail, '
               f'owner, decision, report and ordered audit timestamps ({time.monotonic() - start:.2f}s)')
         print('Flyway version|success|checksum on B and rollback A (one row each):\n' + upgraded)
         print('Read-only audit rows SHA-256 ' + sha(audit.encode()))
 
 
 def main():
-    print('Command: python3 -u ops/rehearsal/run.py')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rc2', action='store_true', help='Use the current application and V1–V5 as revision B')
+    args = parser.parse_args()
+    print('Command: python3 -u ops/rehearsal/run.py' + (' --rc2' if args.rc2 else ''))
     print('UTC start: ' + datetime.now(timezone.utc).isoformat(timespec='seconds'))
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='recon-c1-') as name:
@@ -311,7 +346,7 @@ def main():
               + ', Compose ' + task.run('docker', 'compose', 'version', '--short'))
         task.ensure_absent()
         try:
-            task.exercise()
+            task.exercise(args.rc2)
         finally:
             task.clean()
     print(f'PASS in {time.monotonic() - started:.2f}s including cleanup. Temporary source and credentials removed.')

@@ -1,14 +1,16 @@
-"""Read-only preflight of the RC1 demo on this workstation. No cloud client or external URL."""
+"""Read-only preflight of a freshly seeded local RC2 demo. No cloud client or external URL."""
+import argparse
 import base64
 import hashlib
 import http.client
 import json
 import os
 import subprocess
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = '1c52bc3fc6322813cc444abadd2d6568da4f4f6bdd4f331740bab3d9f0cf14d7'
+MANIFEST = 'f62f1cda2ef2cd1d5bcd71c0254ae889ec9812d704ebbb0a1529098b4e09d97c'
 
 
 def check(ok, message):
@@ -17,36 +19,49 @@ def check(ok, message):
 
 
 def verify_inputs():
-    manifest = (ROOT / 'docs/evidence/RC1.sha256').read_bytes()
-    check(hashlib.sha256(manifest).hexdigest() == MANIFEST, 'Wrong J3 manifest')
+    manifest = (ROOT / 'docs/evidence/RC2.sha256').read_bytes()
+    check(hashlib.sha256(manifest).hexdigest() == MANIFEST, 'Wrong RC2 manifest')
     for entry in manifest.decode().splitlines():
         digest, name = entry.split('  ', 1)
         check(hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, f'Changed input: {name}')
-    print(f'Build: {len(manifest.splitlines())} RC1 inputs verified')
+    print(f'Build: {len(manifest.splitlines())} RC2 inputs verified')
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--full', action='store_true', help='Check the separate Kafka and monitoring stack')
+    args = parser.parse_args()
     verify_inputs()
-    env = ROOT / '.env'
+    env = ROOT / ('.env.full' if args.full else '.env')
     check(env.is_file() and not env.is_symlink() and (env.stat().st_mode & 0o077) == 0,
-          'Expected private, locally generated .env. Start ./demo.sh up first.')
+          f'Expected private, locally generated {env.name}. Start the selected demo first.')
     endpoint = subprocess.check_output(['docker', 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
                                        cwd=ROOT, text=True).strip()
     check(endpoint.startswith('unix://') and os.environ.get('DOCKER_HOST', endpoint).startswith('unix://'),
           'Use a local Docker socket')
-    address = subprocess.check_output(['docker', 'compose', '-f', 'compose.yaml', 'port', 'app', '8080'],
-                                      cwd=ROOT, text=True).strip()
-    host, _, port = address.partition(':')
-    check(host == '127.0.0.1' and port.isdigit(), 'The app must be on IPv4 loopback')
     settings = dict(line.split('=', 1) for line in env.read_text().splitlines() if '=' in line)
+    compose = ['docker', 'compose', '--env-file', env.name, '-f', 'compose.yaml']
+    if args.full:
+        compose += ['-p', settings['COMPOSE_PROJECT_NAME'], '-f', 'compose.events.yaml', '-f', 'compose.monitoring.yaml']
+
+    def compose_read(*command):
+        return subprocess.check_output([*compose, *command], cwd=ROOT, text=True).strip()
+
+    def local_port(service, container_port):
+        address = compose_read('port', service, container_port)
+        host, _, number = address.partition(':')
+        check(host == '127.0.0.1' and number.isdigit(), 'Expected IPv4 loopback')
+        return int(number)
+
+    port = local_port('app', '8080')
     accounts = {'viewer': 'VIEWER_PASSWORD', 'reviewer-other': 'OTHER_PASSWORD'}
 
-    def get(path, user=None, expect=200):
+    def get(path, user=None, expect=200, target=port):
         headers = {}
         if user:
             auth = f'{user}:{settings[accounts[user]]}'.encode()
             headers['Authorization'] = 'Basic ' + base64.b64encode(auth).decode()
-        connection = http.client.HTTPConnection(host, int(port), timeout=10)
+        connection = http.client.HTTPConnection('127.0.0.1', target, timeout=10)
         try:
             connection.request('GET', path, headers=headers)
             response = connection.getresponse()
@@ -74,6 +89,7 @@ def main():
     events = json.loads(get(path + '/history', 'viewer'))
     check(detail['investigation'] == case and len(detail['observations']) == 1 and events == [],
           'Expected one observation and no prior actions')
+    check(detail['observations'][0].get('ordinal') == 0, 'Expected RC2 observation identity')
     check(json.loads(get('/cases', 'reviewer-other')) == {'cases': [], 'pending': []}, 'Unexpected isolated queue')
     for endpoint in (path, path + '/history'):
         get(endpoint, 'reviewer-other', 404)
@@ -84,6 +100,18 @@ def main():
               'Source bytes differ from the original capture')
     print('Local HTTP: index 200, anonymous identity 401, viewer reads 200, foreign details and sources 404')
     print(f"Seed: one {case['state']} v{case['version']}, {len(events)} events, one pending key, two exact source matches")
+    if args.full:
+        get('/actuator/prometheus', 'viewer', 404)
+        running = set(compose_read('ps', '--services', '--status', 'running').splitlines())
+        check(running == {'db', 'app', 'kafka', 'prometheus', 'grafana'}, 'Expected five running services')
+        accounts['operator'] = 'GRAFANA_PASSWORD'
+        dashboard = json.loads(get('/api/dashboards/uid/recon-desk', 'operator', target=local_port('grafana', '3000')))
+        check(len(dashboard['dashboard']['panels']) == 11, 'Grafana dashboard missing')
+        for metric in ('up{job="recon-desk"}', 'recon_events_enabled', 'recon_sample_up'):
+            query = 'http://localhost:9090/api/v1/query?query=' + urllib.parse.quote(metric)
+            rows = json.loads(compose_read('exec', '-T', 'prometheus', 'wget', '-qO-', query))['data']['result']
+            check(len(rows) == 1 and float(rows[0]['value'][1]) == 1, f'Check failed: {metric}')
+        print('Stack: five services running, authenticated Grafana dashboard with 11 panels, scrape and sampler up')
     print('Local readiness passed. Cloud approval, deployment, cost and managed rollback remain unverified.')
 
 

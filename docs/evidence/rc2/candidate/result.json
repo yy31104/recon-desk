@@ -1,0 +1,241 @@
+{
+  "synthetic": true,
+  "mode": "--replay",
+  "status": [
+    200,
+    409
+  ],
+  "steps": [
+    [
+      "desk",
+      "note",
+      "For 12 Dec 2026, the ledger export shows 0 of 1 expected journal entries. Please verify the posting and export."
+    ],
+    [
+      "mobile",
+      "pending",
+      ""
+    ],
+    [
+      "mobile",
+      "provenance",
+      ""
+    ],
+    [
+      "mobile",
+      "source",
+      ""
+    ],
+    [
+      "mobile",
+      "claim",
+      ""
+    ],
+    [
+      "desk",
+      "claim",
+      ""
+    ],
+    [
+      "desk",
+      "refresh",
+      ""
+    ],
+    [
+      "mobile",
+      "note",
+      "Inventory: 1 expected journal entry, 0 in the export. Please verify the posting before closing."
+    ],
+    [
+      "mobile",
+      "escalate",
+      ""
+    ],
+    [
+      "mobile",
+      "save",
+      ""
+    ],
+    [
+      "viewer",
+      "refresh",
+      ""
+    ],
+    [
+      "viewer",
+      "pending",
+      ""
+    ],
+    [
+      "desk",
+      "refresh",
+      ""
+    ],
+    [
+      "desk",
+      "case",
+      "2"
+    ],
+    [
+      "desk",
+      "evidence",
+      "3"
+    ],
+    [
+      "desk",
+      "note",
+      "Statement 1 shows five expected entries. Investigate the export before closing."
+    ],
+    [
+      "desk",
+      "escalate",
+      ""
+    ],
+    [
+      "desk",
+      "case",
+      "1"
+    ],
+    [
+      "desk",
+      "case",
+      "2"
+    ],
+    [
+      "desk",
+      "evidence",
+      "2"
+    ],
+    [
+      "desk",
+      "evidence",
+      "3"
+    ],
+    [
+      "desk",
+      "claim",
+      ""
+    ],
+    [
+      "desk",
+      "evidence",
+      "3"
+    ],
+    [
+      "desk",
+      "note",
+      "Statement 1 shows five expected entries. Investigate the export before closing."
+    ],
+    [
+      "desk",
+      "escalate",
+      ""
+    ],
+    [
+      "desk",
+      "save",
+      ""
+    ],
+    [
+      "desk",
+      "case",
+      "2"
+    ]
+  ],
+  "pending": {
+    "business_date": "2026-12-12",
+    "statement_version": 1,
+    "issues": [],
+    "unsettled_provider_keys": [
+      "v1.00000000-0000-4000-8000-000000000100.10000000-0000-4000-8000-000000000001.40000000-0000-4000-8000-000000000003"
+    ],
+    "settlement_complete": false,
+    "reconciled": false
+  },
+  "source": {
+    "business_date": "2026-12-12",
+    "statement_version": 1,
+    "issues": [
+      {
+        "actual": 0,
+        "category": "MISSING_INTERNAL",
+        "expected": 1,
+        "field": "journal_count",
+        "object_id": "40000000-0000-4000-8000-000000000003",
+        "refs": [],
+        "scope": "INVENTORY"
+      }
+    ],
+    "unsettled_provider_keys": [],
+    "settlement_complete": true,
+    "reconciled": false
+  },
+  "conflict": true,
+  "retained": true,
+  "ownerNote": "Inventory: 1 expected journal entry, 0 in the export. Please verify the posting before closing.",
+  "preselected": false,
+  "defaultAllowed": false,
+  "handoff": true,
+  "writeControl": false,
+  "stillPending": {
+    "business_date": "2026-12-12",
+    "statement_version": 1,
+    "issues": [],
+    "unsettled_provider_keys": [
+      "v1.00000000-0000-4000-8000-000000000100.10000000-0000-4000-8000-000000000001.40000000-0000-4000-8000-000000000003"
+    ],
+    "settlement_complete": false,
+    "reconciled": false
+  },
+  "target": "74a9a8f8d20e3095efa4c9c5613256c9c0d601dd3f5e5754a6d361e499d9fb32",
+  "secondNote": "Statement 1 shows five expected entries. Investigate the export before closing.",
+  "onReturn": "5",
+  "sameDraft": true,
+  "otherEmpty": true,
+  "restored": true,
+  "afterClaim": "5",
+  "onReload": "5",
+  "historyRow": true,
+  "scores": [
+    {
+      "check": "Evidence opened from both reports",
+      "pass": true
+    },
+    {
+      "check": "Stale claimant gets 409 and keeps draft",
+      "pass": true
+    },
+    {
+      "check": "No implicit closure after entering a reason",
+      "pass": true
+    },
+    {
+      "check": "One owner, two committed events",
+      "pass": true
+    },
+    {
+      "check": "Read-only handover still shows pending item",
+      "pass": true
+    },
+    {
+      "check": "Interrupted reviewer returns to chosen row",
+      "pass": true
+    },
+    {
+      "check": "Switching evidence isolates draft and choice",
+      "pass": true
+    },
+    {
+      "check": "Claim keeps chosen observation visible",
+      "pass": true
+    },
+    {
+      "check": "Audit retains selected row for both actions",
+      "pass": true
+    },
+    {
+      "check": "History identifies the saved row on reload",
+      "pass": true
+    }
+  ]
+}

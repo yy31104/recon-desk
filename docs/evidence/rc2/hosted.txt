@@ -1,0 +1,18 @@
+GitHub Actions · Verify Recon Desk · selected log lines
+https://github.com/yy31104/recon-desk/actions/runs/48910086427/job/150422912591
+Commit 31ab3481a4aebc8cbd1d9d204ed64e82aab4e38f
+Runner ubuntu-latest, conclusion success
+
+2026-12-12T01:03:10.9897652Z [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.08 s -- in dev.recondesk.ImportTest
+2026-12-12T01:03:32.2762582Z Kafka versions [1, 1, 2, 1], committed offset 4, one unchanged v2 projection, two audit rows
+2026-12-12T01:03:33.5270213Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.61 s -- in dev.recondesk.ReviewEventsTest
+2026-12-12T01:03:39.5548221Z [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.019 s -- in dev.recondesk.QueueTest
+2026-12-12T01:03:58.2592952Z [INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.71 s -- in dev.recondesk.OwnershipTest
+2026-12-12T01:03:58.3116828Z [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in dev.recondesk.MatchReportTest
+2026-12-12T01:04:03.0913891Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.793 s -- in dev.recondesk.MonitoringTest
+2026-12-12T01:04:03.4581638Z [INFO] Tests run: 48, Failures: 0, Errors: 0, Skipped: 0
+2026-12-12T01:04:05.2537847Z [INFO] BUILD SUCCESS
+2026-12-12T01:04:05.2606902Z [INFO] Total time:  01:31 min
+2026-12-12T01:04:23.7372612Z                     | Initial total | 494.92 kB |               103.84 kB
+2026-12-12T01:06:04.5943869Z   5 passed (8.7s)
+2026-12-12T01:06:28.4166458Z Verified 27 replay actions and 10 checks. Saved journal counts: [ 1, 1, 5, 5 ]
