@@ -67,7 +67,7 @@ class QueueReader {
                 rs.getObject("id", UUID.class), rs.getObject("provider", UUID.class), rs.getString("scope"),
                 rs.getString("category"), rs.getString("object_id"), rs.getString("field"),
                 rs.getObject("window_date", LocalDate.class), rs.getTimestamp("created_at").toInstant(),
-                rs.getString("state"), rs.getString("owner"), rs.getInt("version")));
+                InvestigationState.valueOf(rs.getString("state")), rs.getString("owner"), rs.getInt("version")));
         var pending = db.query(pendingCursor == null ? PENDING.first() : PENDING.after(),
             parameters(PENDING, workspace, limit, pendingCursor), (rs, row) -> new Pending(
                 rs.getObject("report_id", UUID.class), rs.getObject("provider", UUID.class),

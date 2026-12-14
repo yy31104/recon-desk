@@ -1,5 +1,7 @@
 package dev.recondesk;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +23,15 @@ class ApiFailures {
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
     ResponseEntity<Failure> invalidRequest() {
         return ResponseEntity.badRequest().body(new Failure("INVALID_REQUEST", null));
+    }
+
+    @ExceptionHandler(ReviewRejected.class)
+    void reviewRejected(ReviewRejected rejection, HttpServletResponse response) throws IOException {
+        switch (rejection.reason) {
+            case MISSING -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            case CONFLICT -> response.sendError(HttpServletResponse.SC_CONFLICT, "Reload this case");
+            case INVALID_OBSERVATION -> response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Select one matching observation");
+        }
     }
 
     // SQL exception messages can include the failing row. Link the client and

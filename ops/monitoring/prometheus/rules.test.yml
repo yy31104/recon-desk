@@ -67,7 +67,7 @@ tests:
         exp_alerts:
           - exp_labels: {job: recon-desk}
             exp_annotations:
-              summary: Review rejected Kafka records using docs/evidence/Quarantine.md.
+              summary: Review rejected Kafka records using docs/quarantine.md.
       - eval_time: 35s
         alertname: ReconReviewQuarantined
         exp_alerts: []

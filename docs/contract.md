@@ -8,9 +8,9 @@ POST the original UTF-8 bytes of one synthetic [v1.3.1 match report](https://git
 * GET /cases separates investigations from pending settlement evidence. Each unsettled_provider_key is shown with its source report even when issues is empty. These are historical observations, never a current balance or an all-clear signal. GET /cases/{id} includes expected and actual JSON values and report provenance.
 * This importer trusts the operator's synthetic output. It does not authenticate upstream statements, rerun reconciliation, or update LedgerOps.
 
-## Review and queue contract for RC3
+## Review and queue contract
 
-`GET /cases` returns [two independently paged lists](evidence/Queue.md) without global totals. `GET /cases/{id}` returns the case, one page of observations and a positive `evidenceRevision` for cases with evidence. Read another page with `?cursor=…&limit=25`. Limits are 1–100. To restore a selection, supply both `focusReportId` and `focusOrdinal`. An off-page selection appears separately as `focused`. See [ordering and consistency](evidence/Evidence.md).
+`GET /cases` returns [two independently paged lists](pagination.md) without global totals. `GET /cases/{id}` returns the case, one page of observations and a positive `evidenceRevision` for cases with evidence. Read another page with `?cursor=…&limit=25`. Limits are 1–100. To restore a selection, supply both `focusReportId` and `focusOrdinal`. An off-page selection appears separately as `focused`. See [how evidence revisions are checked](design.md#follow-the-transaction).
 
 Each observation has an immutable audit identity within a case, made up of the report UUID and zero-based `ordinal`. The importer sorts issues for lock ordering. “Evidence row 2” means ordinal 1. Use `sourceIndex` for the original zero-based `issues[]` position. A null value means the original position was never recorded.
 
@@ -41,4 +41,4 @@ Use the actual IDs and revision returned by the service. Decide with an explicit
 | Database failure | 500 with an incident UUID in the body and `X-Incident-Id`. Use the matching application log entry to identify the failure class |
 | Uncertain network result | Refresh case and history before any manual retry. The browser retries reads only |
 
-A successful review creates an audit event and an [outbox row](evidence/Events.md) in the same transaction. `GET /cases/{id}/history` includes the actor, state, timestamp, reason, report ID, ordinal and the committed evidence count. Events from earlier binaries have null counts. New evidence after closure leaves both the decision and its original count unchanged. The optional consumer maintains a derived projection and [isolates rejected records](evidence/Quarantine.md). PostgreSQL serves reads independently of Kafka.
+A successful review creates an audit event and an [outbox row](design.md#follow-the-transaction) in the same transaction. `GET /cases/{id}/history` includes the actor, state, timestamp, reason, report ID, ordinal and the committed evidence count. Events from earlier binaries have null counts. New evidence after closure leaves both the decision and its original count unchanged. The optional consumer maintains a derived projection and [isolates rejected records](quarantine.md). PostgreSQL serves reads independently of Kafka.

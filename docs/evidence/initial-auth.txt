@@ -1,8 +1,0 @@
-[ERROR] dev.recondesk.OwnershipTest.authenticationAndWorkspaceBoundariesGuardReadsAndWrites -- Time elapsed: 0.221 s <<< FAILURE!
-org.opentest4j.AssertionFailedError: 
-[null /cases/131f088c-f7a2-48ac-93cb-3c66d5623bf6/claim] 
-expected: 401
- but was: 403
-	at dev.recondesk.OwnershipTest.expect(OwnershipTest.java:34)
-	at dev.recondesk.OwnershipTest.authenticationAndWorkspaceBoundariesGuardReadsAndWrites(OwnershipTest.java:80)
-

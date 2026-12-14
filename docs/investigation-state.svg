@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="862" viewBox="0 0 1240 862" role="img" aria-labelledby="title description">
+<title id="title">One owner, two possible outcomes</title>
+<desc id="description">An open case is unowned at version zero. A claim assigns an owner and advances to version one. Only the current owner can resolve or escalate with a current evidence revision. Both outcomes are terminal. Imports advance the evidence revision independently.</desc>
+<style>text { font-family: Arial, Helvetica, sans-serif } .code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace }</style>
+<rect x="0" y="0" width="1240" height="862" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1240" height="126" rx="0" fill="#123138" stroke="none" stroke-width="1.5"/>
+<rect x="38" y="24" width="7" height="13" rx="0" fill="#83dec4" stroke="none" stroke-width="1.5"/>
+<text x="58" y="36" fill="#a8ead7" font-size="15" font-weight="700" text-anchor="start" class="code">RECON DESK   /   ENGINEERING NOTES</text>
+<text x="1200" y="36" fill="#c6e7e2" font-size="15" font-weight="700" text-anchor="end" class="code">02   /   STATE MACHINE</text>
+<text x="37" y="92" fill="#ffffff" font-size="39" font-weight="700" text-anchor="start">One owner, two possible outcomes</text>
+<text x="40" y="164" fill="#465f67" font-size="21" font-weight="400" text-anchor="start">A successful claim assigns the owner. Only that owner can record a decision.</text>
+<circle cx="43" cy="369" r="9" fill="#123138"/>
+<line x1="52" x2="83" y1="369" y2="369" stroke="#123138" stroke-width="2.1"/>
+<path d="M 74 363.2 L 85 369 L 74 374.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<rect x="86" y="303" width="219" height="132" rx="16" fill="#f4f7f7" stroke="#123138" stroke-width="2"/>
+<text x="195.5" y="342" fill="#123138" font-size="25" font-weight="700" text-anchor="middle" class="code">OPEN</text>
+<line x1="101" x2="290" y1="358" y2="358" stroke="#123138" stroke-width="1"/>
+<text x="195.5" y="387" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Version 0</text>
+<text x="195.5" y="413" fill="#465f67" font-size="16" font-weight="400" text-anchor="middle">No owner</text>
+<line x1="305" x2="454" y1="369" y2="369" stroke="#05685e" stroke-width="2.1"/>
+<path d="M 445 363.2 L 456 369 L 445 374.8" fill="#05685e" stroke="#05685e" stroke-width="2"/>
+<text x="380" y="342" fill="#05685e" font-size="19" font-weight="700" text-anchor="middle">Claim</text>
+<text x="380" y="391" fill="#465f67" font-size="15" font-weight="400" text-anchor="middle">[version 0]</text>
+<rect x="457" y="303" width="242" height="132" rx="16" fill="#e6f4f0" stroke="#05685e" stroke-width="2"/>
+<text x="578.0" y="342" fill="#05685e" font-size="25" font-weight="700" text-anchor="middle" class="code">CLAIMED</text>
+<line x1="472" x2="684" y1="358" y2="358" stroke="#05685e" stroke-width="1"/>
+<text x="578.0" y="387" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Version 1</text>
+<text x="578.0" y="413" fill="#465f67" font-size="16" font-weight="400" text-anchor="middle">Owner assigned</text>
+<path d="M 699 369 H 757 V 270 H 799" fill="none" stroke="#05685e" stroke-width="2"/>
+<path d="M 757 369 V 469 H 799" fill="none" stroke="#05685e" stroke-width="2"/>
+<line x1="798" x2="933" y1="270" y2="270" stroke="#05685e" stroke-width="2.1"/>
+<path d="M 924 264.2 L 935 270 L 924 275.8" fill="#05685e" stroke="#05685e" stroke-width="2"/>
+<line x1="798" x2="933" y1="469" y2="469" stroke="#05685e" stroke-width="2.1"/>
+<path d="M 924 463.2 L 935 469 L 924 474.8" fill="#05685e" stroke="#05685e" stroke-width="2"/>
+<text x="844" y="255" fill="#05685e" font-size="19" font-weight="700" text-anchor="middle">Resolve</text>
+<text x="844" y="455" fill="#05685e" font-size="19" font-weight="700" text-anchor="middle">Escalate</text>
+<rect x="936" y="204" width="258" height="132" rx="16" fill="#e6f4f0" stroke="#05685e" stroke-width="2"/>
+<text x="1065.0" y="243" fill="#05685e" font-size="25" font-weight="700" text-anchor="middle" class="code">RESOLVED</text>
+<line x1="951" x2="1179" y1="259" y2="259" stroke="#05685e" stroke-width="1"/>
+<text x="1065.0" y="288" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Version 2</text>
+<text x="1065.0" y="314" fill="#465f67" font-size="16" font-weight="400" text-anchor="middle">Terminal outcome</text>
+<rect x="936" y="403" width="258" height="132" rx="16" fill="#fff6e8" stroke="#8e510e" stroke-width="2"/>
+<text x="1065.0" y="442" fill="#8e510e" font-size="25" font-weight="700" text-anchor="middle" class="code">ESCALATED</text>
+<line x1="951" x2="1179" y1="458" y2="458" stroke="#8e510e" stroke-width="1"/>
+<text x="1065.0" y="487" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Version 2</text>
+<text x="1065.0" y="513" fill="#465f67" font-size="16" font-weight="400" text-anchor="middle">Terminal outcome</text>
+<rect x="39" y="563" width="1162" height="71" rx="7" fill="#f4f7f7" stroke="none" stroke-width="1.5"/>
+<text x="57" y="591" fill="#05685e" font-size="18" font-weight="700" text-anchor="start">Decision guard</text>
+<text x="212" y="591" fill="#123138" font-size="17" font-weight="400" text-anchor="start">The owner, case version and evidence revision must all match. A valid decision also needs a reason.</text>
+<text x="57" y="617" fill="#465f67" font-size="17" font-weight="400" text-anchor="start">Both actions must identify one observation from the case. A failed audit or outbox insert rolls back the state change.</text>
+<text x="40" y="674" fill="#123138" font-size="24" font-weight="700" text-anchor="start">How a decision can fail while the case is still yours</text>
+<rect x="40" y="700" width="357" height="82" rx="7" fill="#ffffff" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="57" y="728" fill="#05685e" font-size="15" font-weight="700" text-anchor="start" class="code">ALEX CLAIMS</text>
+<text x="57" y="760" fill="#05685e" font-size="20" font-weight="700" text-anchor="start" class="code">v1    /    revision 1</text>
+<rect x="441" y="700" width="357" height="82" rx="7" fill="#ffffff" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="458" y="728" fill="#123138" font-size="15" font-weight="700" text-anchor="start" class="code">IMPORT ADDS ONE ROW</text>
+<text x="458" y="760" fill="#123138" font-size="20" font-weight="700" text-anchor="start" class="code">v1    /    revision 2</text>
+<rect x="842" y="700" width="357" height="82" rx="7" fill="#ffffff" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="859" y="728" fill="#963c20" font-size="15" font-weight="700" text-anchor="start" class="code">OLD DECISION GETS 409</text>
+<text x="859" y="760" fill="#963c20" font-size="20" font-weight="700" text-anchor="start" class="code">v1    /    revision 2</text>
+<line x1="403" x2="432" y1="742" y2="742" stroke="#465f67" stroke-width="2.1"/>
+<path d="M 423 736.2 L 434 742 L 423 747.8" fill="#465f67" stroke="#465f67" stroke-width="2"/>
+<line x1="804" x2="833" y1="742" y2="742" stroke="#465f67" stroke-width="2.1"/>
+<path d="M 824 736.2 L 835 742 L 824 747.8" fill="#465f67" stroke="#465f67" stroke-width="2"/>
+<text x="40" y="820" fill="#465f67" font-size="18" font-weight="400" text-anchor="start">New observations advance the evidence count. They never reopen a closed case or rewrite its recorded decision.</text>
+</svg>

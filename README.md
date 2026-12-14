@@ -1,72 +1,51 @@
 # Recon Desk
 
-Two reviewers see the same missing journal entry. One claims it. The other has already drafted a decision. Recon Desk keeps the draft, rejects the stale write and records which observation the owner used. It imports synthetic LedgerOps reports and never changes the source ledger or moves money.
+[![Build and tests](https://github.com/yy31104/recon-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yy31104/recon-desk/actions/workflows/ci.yml)
 
-**Java 21 · Spring Boot 4.2 · PostgreSQL 18 · Angular 22**
+Recon Desk helps reviewers investigate payment discrepancies. A reviewer can claim a case, compare the ledger with a provider report and resolve or escalate the mismatch. Every decision points back to the exact report row the reviewer saw.
 
-[One-page summary](docs/Recon-Desk.pdf) · [Offline interactive case study](docs/Recon-Desk.html) · [RC3 verification](docs/evidence/RC3.md) · [Private CI run](https://github.com/yy31104/recon-desk/actions/runs/48913560747)
+**Java 21 · Spring Boot · PostgreSQL · Angular · Kafka**
 
-![A review tied to the second row, with five expected entries, the source report and two audit events](docs/evidence/rc3/decision.png)
+[Run locally](#run-locally) · [Architecture](docs/design.md) · [API](docs/contract.md) · [Tests](docs/checks.md) · [Query plans](docs/pagination.md) · [One-page walkthrough](docs/review.pdf)
 
-## Start locally
+![A missing journal entry with the expected and observed counts, the reviewer and a two-step audit history.](docs/review.png)
 
-Use a POSIX shell, OpenSSL, curl and a running Docker Engine with BuildKit and recent Docker Compose. The first run downloads images and dependencies. Docker builds the Angular bundle and Java application. Choose one command in a fresh checkout.
+The demo uses synthetic [LedgerOps reports](fixtures/ledgerops/README.md). Reviewing a discrepancy never moves funds or changes the ledger.
 
-| Command | Services | Browser | Generated password file |
-| --- | --- | --- | --- |
-| `./demo.sh up` | App and PostgreSQL | [Review desk](http://127.0.0.1:18080/) | `.env` |
-| `./demo.sh full up` | App, PostgreSQL, Kafka, Prometheus and Grafana | [Review desk](http://127.0.0.1:18082/) · [Dashboard](http://127.0.0.1:13000/d/recon-desk) | `.env.full` |
+## What happens when two people claim one case?
 
-The full demo has a separate Compose project, passwords and database volume. Use it alongside an older checkout to leave the existing database untouched. The basic command upgrades an existing basic database in place. Both start commands seed one open investigation and one pending settlement. Replays preserve saved decisions. The screenshot above is from a later, multi-observation test.
+Alex and Sam both open a case at version 0. Alex’s request reaches the database first. The update checks the case ID, workspace, state and version, then assigns Alex and advances the version. Sam’s update no longer matches. The API returns `409 Conflict` and the browser retains Sam’s draft.
 
-| User | Variable in the selected file | Access |
-| --- | --- | --- |
-| reviewer-alex | ALEX_PASSWORD | Claim and decide |
-| reviewer-sam | SAM_PASSWORD | Competing reviewer |
-| viewer | VIEWER_PASSWORD | Read only |
-| reviewer-other | OTHER_PASSWORD | Separate workspace |
-| operator | GRAFANA_PASSWORD | Grafana only, full mode |
+The [concurrency test](src/test/java/dev/recondesk/OwnershipTest.java#L99) starts both requests at once for each of 20 fresh cases. Either reviewer can win. The test checks the HTTP responses, the stored owner and the single claim event.
 
-Keep both files private. Stop with `./demo.sh down` or `./demo.sh full down`. To start over, **`./demo.sh reset --yes` or `./demo.sh full reset --yes` deletes the selected demo's volumes and generated credentials**. Never reuse these commands on a shared database.
+## How a decision survives failures
 
-## Three-minute demo
+- **New evidence arrives.** An import can append a row while the reviewer is deciding. The [evidence check](src/test/java/dev/recondesk/EvidenceDecisionTest.java#L52) rejects a decision based on an older revision and leaves the existing owner in place.
+- **An audit write fails.** [ReviewService](src/main/java/dev/recondesk/ReviewService.java) wraps the [state change](src/main/java/dev/recondesk/InvestigationRepository.java), [audit entry](src/main/java/dev/recondesk/AuditRepository.java) and [outbox insert](src/main/resources/db/migration/V5__review_outbox.sql) in one PostgreSQL transaction. A failure rolls back the whole decision.
+- **Kafka goes offline.** The [publisher](src/main/java/dev/recondesk/ReviewOutboxPublisher.java) retries stored events. The [consumer](src/main/java/dev/recondesk/ReviewEventConsumer.java) applies newer versions and [isolates malformed messages](docs/quarantine.md).
 
-1. **0:00–0:45** — Sign in as Alex and Sam in separate browser profiles. Compare expected 1 with observed 0. Open the source JSON. The separate pending report has an empty issues array and an unassigned payment.
-2. **0:45–1:30** — Type a draft as Sam. Claim as Alex. Try claiming from Sam's stale page. The API returns 409. Refresh the case. Alex owns it and Sam's draft is still visible.
-3. **1:30–2:15** — As Alex, choose Escalate and record a reason. Reload the page. Both events name the reviewer and identify the evidence. The pending payment remains outstanding.
-4. **2:15–3:00** — Sign in as viewer to inspect the history without write controls. In full mode, open Grafana and check scrape health, delivery backlog and the database pool. Give the first scrape a few seconds.
+[Transaction sequence](docs/review-sequence.svg) · [Case states](docs/investigation-state.svg) · [Database recovery](docs/checks.md#recovery-and-rollback)
 
-## Engineering decisions
+## Paging through 100,000 cases
 
-* **Atomic review.** Spring Security supplies the workspace and actor. A conditional SQL update, an audit insert and an outbox insert commit together. One open version can have only one successful owner. An import advances the evidence revision under the same row lock. Decisions based on stale evidence fail with 409. Later reports leave a completed decision intact.
-* **Precise evidence.** A report may have multiple observations for one case. Drafts and decisions identify the case, report and stored ordinal. History links back to a specific observation even if it is now on a different page. The source position is tracked separately from lock ordering. A full tab reload discards unsaved drafts.
-* **Bounded reads.** JDBC reads two independent indexed queues. Spring Data JPA reads a single case. Each list returns 25 rows by default, up to 100. The pending queue trades extra writes and storage for a predictable lookup. The [evidence reader](docs/evidence/Evidence.md) pages through observations and can pin a single off-page selection.
-* **Delivery.** A worker retries unpublished rows in case order. A Kafka consumer advances the local projection only for higher versions. PostgreSQL remains the source of truth. Rejected records enter [durable quarantine](docs/evidence/Quarantine.md) before offset commit. Disabled workers leave pending events in storage. There is no pruning policy.
+In a local PostgreSQL test, retrieving the page after case 94,975 took **16.96 ms with OFFSET** and **1.13 ms with a cursor** at the median. Both paths returned the same ordered rows. The [benchmark](docs/pagination.md) includes the cursor lookup, sample counts, query plans and the cost of the extra index.
 
-## Verify
+## Run locally
 
-Use JDK 21, Docker and Node 24.15+ within the 24.x line. The browser runner creates and removes a separate Compose project per command. It never uses the active demo credentials.
+Use a fresh checkout with Docker Compose, BuildKit, a POSIX shell, curl and OpenSSL. Run from the repository root with `COMPOSE_PROJECT_NAME` unset.
 
 ```sh
-./mvnw -B -ntp clean verify
-(cd web && npm ci && npm run build && npx playwright install chromium)
-node simulation/run.mjs --e2e
-node simulation/run.mjs --replay
-node simulation/verify.mjs
+RECON_PORT=18084 ./demo.sh up
 ```
 
-[Local results](docs/evidence/rc3/checks.txt) show **57 Java tests**, including 20 independent claim races, **7 Chromium scenarios** and **10 synthetic replay checks**. The first run downloads dependencies. After unpacking a release ZIP, `node simulation/verify.mjs docs/evidence/rc3/candidate` recomputes the saved checks with Node alone.
+Open [Recon Desk](http://127.0.0.1:18084/) in two browser profiles. The script generates local sign-in details in `.env`.
 
-| Additional local exercise | Evidence |
-| --- | --- |
-| 800 paginated reads and 25 concurrent imports | [HTTP latency and order checks](docs/evidence/Concurrency.md) · [Earlier JDBC comparison](docs/evidence/Queue.md) |
-| 50,000 observations in one case | [Index plans and cursor contract](docs/evidence/Evidence.md) |
-| Kafka redelivery, stale events and malformed records | [Delivery](docs/evidence/Events.md) · [Quarantine](docs/evidence/Quarantine.md) |
-| Live alert and acknowledgement | [12 Grafana panels and 16 queries](docs/evidence/AlertDrill.md) · [Setup](docs/evidence/Monitoring.md) |
-| Eight Flyway migrations, application rollback and independent restore | [Upgrade log](ops/rehearsal/rc3-results.txt) · [Recovery drill](docs/evidence/Recovery.md) |
+1. Sign in as `reviewer-alex` and `reviewer-sam` using the respective `ALEX_PASSWORD` and `SAM_PASSWORD` values.
+2. Open **Missing internal entry** in both profiles. Claim it as Alex, then try the same action as Sam.
+3. As Alex, select the report row and record a reason for escalation. Open **Review history** to see the claim and decision.
 
-The [workflow](.github/workflows/ci.yml) supports manual runs. For a new release, regenerate the manifest with `sh docs/evidence/verify-inputs.sh` and update its digest in `ops/local_readiness.py` before verification. After initial creation of main, automatic runs require the repository variable `AUTO_CI=true`. Check the private repository's included allowance before enabling them. There is no automatic cloud deployment.
+Stop the app with `RECON_PORT=18084 ./demo.sh down`. The local volume keeps the case history. The [test guide](docs/checks.md) covers browser tests, the scripted replay, optional Kafka delivery and Grafana monitoring.
 
-## Scope
+## License
 
-This is a local portfolio demonstration with synthetic data, in-memory application sessions and a single optional Kafka broker. The exercise measures specific operations. It establishes neither human satisfaction nor production capacity. [LedgerOps v1.3.1 inputs and attribution](fixtures/ledgerops/README.md) · [Contract](docs/contract.md) · [Historical RC1 checks](docs/evidence/J3.md) · [API examples](docs/evidence/J2.md)
+[MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)

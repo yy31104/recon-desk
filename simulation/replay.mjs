@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { act, settled } from './live.mjs';
+import { act, settled } from './browser-actions.mjs';
 
 // Repeat the two independent reviewer plans with a fixed interleaving.
 // Decisions use visible controls. The database is reserved for the scorer.

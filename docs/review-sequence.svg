@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1272" viewBox="0 0 1240 1272" role="img" aria-labelledby="title description">
+<title id="title">Who can commit a review?</title>
+<desc id="description">Two reviewers submit version 0. Alex wins, Sam receives a conflict. An import changes the evidence before the first decision. A fresh decision succeeds. Each accepted write commits its own audit and outbox row.</desc>
+<style>text { font-family: Arial, Helvetica, sans-serif } .code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace }</style>
+<rect x="0" y="0" width="1240" height="1272" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1240" height="126" rx="0" fill="#123138" stroke="none" stroke-width="1.5"/>
+<rect x="38" y="24" width="7" height="13" rx="0" fill="#83dec4" stroke="none" stroke-width="1.5"/>
+<text x="58" y="36" fill="#a8ead7" font-size="15" font-weight="700" text-anchor="start" class="code">RECON DESK   /   ENGINEERING NOTES</text>
+<text x="1200" y="36" fill="#c6e7e2" font-size="15" font-weight="700" text-anchor="end" class="code">01   /   SEQUENCE</text>
+<text x="37" y="92" fill="#ffffff" font-size="39" font-weight="700" text-anchor="start">Who can commit a review?</text>
+<text x="40" y="161" fill="#465f67" font-size="20" font-weight="400" text-anchor="start">One case starts at version 0 with one observation. The example combines two tested races.</text>
+<rect x="29.5" y="188" width="113" height="45" rx="6" fill="#f4f7f7" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="86" y="217" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Alex</text>
+<line x1="86" x2="86" y1="233" y2="1153" stroke="#9bb7b5" stroke-width="1.45" stroke-dasharray="5 6"/>
+<rect x="184.5" y="188" width="113" height="45" rx="6" fill="#f4f7f7" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="241" y="217" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Sam</text>
+<line x1="241" x2="241" y1="233" y2="1153" stroke="#9bb7b5" stroke-width="1.45" stroke-dasharray="5 6"/>
+<rect x="336.5" y="188" width="205" height="45" rx="6" fill="#f4f7f7" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="439" y="217" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">ReviewController</text>
+<line x1="439" x2="439" y1="233" y2="1153" stroke="#9bb7b5" stroke-width="1.45" stroke-dasharray="5 6"/>
+<rect x="590.5" y="188" width="181" height="45" rx="6" fill="#05685e" stroke="#05685e" stroke-width="1.5"/>
+<text x="681" y="217" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">ReviewService</text>
+<line x1="681" x2="681" y1="233" y2="1153" stroke="#9bb7b5" stroke-width="1.45" stroke-dasharray="5 6"/>
+<rect x="841.0" y="188" width="178" height="45" rx="6" fill="#05685e" stroke="#05685e" stroke-width="1.5"/>
+<text x="930" y="217" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">PostgreSQL</text>
+<line x1="930" x2="930" y1="233" y2="1153" stroke="#9bb7b5" stroke-width="1.45" stroke-dasharray="5 6"/>
+<rect x="1089.5" y="188" width="125" height="45" rx="6" fill="#f4f7f7" stroke="#c2d6d3" stroke-width="1.5"/>
+<text x="1152" y="217" fill="#123138" font-size="18" font-weight="700" text-anchor="middle">Importer</text>
+<line x1="1152" x2="1152" y1="233" y2="1153" stroke="#9bb7b5" stroke-width="1.45" stroke-dasharray="5 6"/>
+<rect x="30" y="252" width="1180" height="37" rx="4" fill="#e6f4f0" stroke="none" stroke-width="1.5"/>
+<text x="45" y="277" fill="#05685e" font-size="16" font-weight="700" text-anchor="start" class="code">01</text>
+<text x="92" y="277" fill="#05685e" font-size="18" font-weight="700" text-anchor="start">Alex claims the case. The winning transaction records exactly one event.</text>
+<rect x="434" y="326" width="10" height="141" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="676" y="360" width="10" height="87" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="925" y="394" width="10" height="26" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="238" y="302" width="6" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="260.0" y="317" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Claim at version 0</text>
+<line x1="86" x2="432" y1="326" y2="326" stroke="#123138" stroke-width="2.1"/>
+<path d="M 423 320.2 L 434 326 L 423 331.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="560.0" y="351" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">claimCase</text>
+<line x1="444" x2="674" y1="360" y2="360" stroke="#123138" stroke-width="2.1"/>
+<path d="M 665 354.2 L 676 360 L 665 365.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="805.5" y="385" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Claim OPEN v0 + audit</text>
+<line x1="686" x2="923" y1="394" y2="394" stroke="#123138" stroke-width="2.1"/>
+<path d="M 914 388.2 L 925 394 L 914 399.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="805.5" y="411" fill="#05685e" font-size="16.5" font-weight="600" text-anchor="middle">Case and outbox ready</text>
+<line x1="925" x2="688" y1="420" y2="420" stroke="#05685e" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 697 414.2 L 686 420 L 697 425.8" fill="#ffffff" stroke="#05685e" stroke-width="2"/>
+<text x="560.0" y="438" fill="#05685e" font-size="16.5" font-weight="600" text-anchor="middle">Commit v1</text>
+<line x1="676" x2="446" y1="447" y2="447" stroke="#05685e" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 455 441.2 L 444 447 L 455 452.8" fill="#ffffff" stroke="#05685e" stroke-width="2"/>
+<rect x="238" y="443" width="6" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="260.0" y="458" fill="#05685e" font-size="16.5" font-weight="600" text-anchor="middle">200   /   CLAIMED</text>
+<line x1="434" x2="88" y1="467" y2="467" stroke="#05685e" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 97 461.2 L 86 467 L 97 472.8" fill="#ffffff" stroke="#05685e" stroke-width="2"/>
+<rect x="30" y="486" width="1180" height="37" rx="4" fill="#fff2ea" stroke="none" stroke-width="1.5"/>
+<text x="45" y="511" fill="#963c20" font-size="16" font-weight="700" text-anchor="start" class="code">02</text>
+<text x="92" y="511" fill="#963c20" font-size="18" font-weight="700" text-anchor="start">Sam still sees the original version. The conditional update matches no row.</text>
+<rect x="434" y="560" width="10" height="136" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="676" y="592" width="10" height="77" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<text x="337.5" y="551" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Claim at v0</text>
+<line x1="241" x2="432" y1="560" y2="560" stroke="#123138" stroke-width="2.1"/>
+<path d="M 423 554.2 L 434 560 L 423 565.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="560.0" y="583" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">claimCase</text>
+<line x1="444" x2="674" y1="592" y2="592" stroke="#123138" stroke-width="2.1"/>
+<path d="M 665 586.2 L 676 592 L 665 597.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="808.0" y="615" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Claim if open at v0</text>
+<line x1="686" x2="928" y1="624" y2="624" stroke="#123138" stroke-width="2.1"/>
+<path d="M 919 618.2 L 930 624 L 919 629.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="808.0" y="639" fill="#963c20" font-size="16.5" font-weight="600" text-anchor="middle">Zero rows updated</text>
+<line x1="930" x2="688" y1="648" y2="648" stroke="#963c20" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 697 642.2 L 686 648 L 697 653.8" fill="#ffffff" stroke="#963c20" stroke-width="2"/>
+<text x="560.0" y="660" fill="#963c20" font-size="16.5" font-weight="600" text-anchor="middle">Roll back</text>
+<line x1="676" x2="446" y1="669" y2="669" stroke="#963c20" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 455 663.2 L 444 669 L 455 674.8" fill="#ffffff" stroke="#963c20" stroke-width="2"/>
+<text x="337.5" y="687" fill="#963c20" font-size="16.5" font-weight="600" text-anchor="middle">409   /   Conflict</text>
+<line x1="434" x2="243" y1="696" y2="696" stroke="#963c20" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 252 690.2 L 241 696 L 252 701.8" fill="#ffffff" stroke="#963c20" stroke-width="2"/>
+<rect x="30" y="716" width="1180" height="37" rx="4" fill="#e6f4f0" stroke="none" stroke-width="1.5"/>
+<text x="45" y="741" fill="#05685e" font-size="16" font-weight="700" text-anchor="start" class="code">03</text>
+<text x="92" y="741" fill="#05685e" font-size="18" font-weight="700" text-anchor="start">A new observation arrives while Alex is reviewing. The decision waits for the import.</text>
+<rect x="925" y="789" width="10" height="119" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="434" y="814" width="10" height="160" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="676" y="846" width="10" height="106" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<text x="1043.5" y="780" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Lock case, add row</text>
+<line x1="1152" x2="937" y1="789" y2="789" stroke="#123138" stroke-width="2.1"/>
+<path d="M 946 783.2 L 935 789 L 946 794.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<rect x="238" y="790" width="6" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="260.0" y="805" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Decide at v1, revision 1</text>
+<line x1="86" x2="432" y1="814" y2="814" stroke="#123138" stroke-width="2.1"/>
+<path d="M 423 808.2 L 434 814 L 423 819.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="560.0" y="837" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">makeDecision</text>
+<line x1="444" x2="674" y1="846" y2="846" stroke="#123138" stroke-width="2.1"/>
+<path d="M 665 840.2 L 676 846 L 665 851.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="805.5" y="869" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Check owner, v1, rev 1</text>
+<line x1="686" x2="923" y1="878" y2="878" stroke="#123138" stroke-width="2.1"/>
+<path d="M 914 872.2 L 925 878 L 914 883.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="1043.5" y="899" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Commit revision 2</text>
+<line x1="1152" x2="937" y1="908" y2="908" stroke="#123138" stroke-width="2.1"/>
+<path d="M 946 902.2 L 935 908 L 946 913.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="805.5" y="921" fill="#963c20" font-size="16.5" font-weight="600" text-anchor="middle">Recheck fails</text>
+<line x1="925" x2="688" y1="930" y2="930" stroke="#963c20" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 697 924.2 L 686 930 L 697 935.8" fill="#ffffff" stroke="#963c20" stroke-width="2"/>
+<text x="560.0" y="943" fill="#963c20" font-size="16.5" font-weight="600" text-anchor="middle">Roll back</text>
+<line x1="676" x2="446" y1="952" y2="952" stroke="#963c20" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 455 946.2 L 444 952 L 455 957.8" fill="#ffffff" stroke="#963c20" stroke-width="2"/>
+<rect x="238" y="950" width="6" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="260.0" y="965" fill="#963c20" font-size="16.5" font-weight="600" text-anchor="middle">409   /   Refresh evidence</text>
+<line x1="434" x2="88" y1="974" y2="974" stroke="#963c20" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 97 968.2 L 86 974 L 97 979.8" fill="#ffffff" stroke="#963c20" stroke-width="2"/>
+<rect x="30" y="995" width="1180" height="37" rx="4" fill="#e6f4f0" stroke="none" stroke-width="1.5"/>
+<text x="45" y="1020" fill="#05685e" font-size="16" font-weight="700" text-anchor="start" class="code">04</text>
+<text x="92" y="1020" fill="#05685e" font-size="18" font-weight="700" text-anchor="start">Alex reads the new evidence and explicitly submits the decision again.</text>
+<rect x="434" y="1065" width="10" height="90" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="676" y="1089" width="10" height="50" rx="1" fill="#ace0d2" stroke="#05685e" stroke-width="1.3"/>
+<rect x="238" y="1041" width="6" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="260.0" y="1056" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Escalate at v1, revision 2</text>
+<line x1="86" x2="432" y1="1065" y2="1065" stroke="#123138" stroke-width="2.1"/>
+<path d="M 423 1059.2 L 434 1065 L 423 1070.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="560.0" y="1080" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">makeDecision</text>
+<line x1="444" x2="674" y1="1089" y2="1089" stroke="#123138" stroke-width="2.1"/>
+<path d="M 665 1083.2 L 676 1089 L 665 1094.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="808.0" y="1104" fill="#123138" font-size="16.5" font-weight="400" text-anchor="middle">Update + audit + outbox</text>
+<line x1="686" x2="928" y1="1113" y2="1113" stroke="#123138" stroke-width="2.1"/>
+<path d="M 919 1107.2 L 930 1113 L 919 1118.8" fill="#123138" stroke="#123138" stroke-width="2"/>
+<text x="808.0" y="1128" fill="#05685e" font-size="16.5" font-weight="600" text-anchor="middle">Commit v2</text>
+<line x1="930" x2="688" y1="1137" y2="1137" stroke="#05685e" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 697 1131.2 L 686 1137 L 697 1142.8" fill="#ffffff" stroke="#05685e" stroke-width="2"/>
+<text x="560.0" y="1130" fill="#05685e" font-size="16.5" font-weight="600" text-anchor="middle">ESCALATED</text>
+<line x1="676" x2="446" y1="1139" y2="1139" stroke="#05685e" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 455 1133.2 L 444 1139 L 455 1144.8" fill="#ffffff" stroke="#05685e" stroke-width="2"/>
+<rect x="238" y="1131" width="6" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="260.0" y="1146" fill="#05685e" font-size="16.5" font-weight="600" text-anchor="middle">200   /   ESCALATED</text>
+<line x1="434" x2="88" y1="1155" y2="1155" stroke="#05685e" stroke-width="2.1" stroke-dasharray="8 5"/>
+<path d="M 97 1149.2 L 86 1155 L 97 1160.8" fill="#ffffff" stroke="#05685e" stroke-width="2"/>
+<rect x="30" y="1180" width="1180" height="71" rx="5" fill="#f4f7f7" stroke="none" stroke-width="1.5"/>
+<text x="48" y="1208" fill="#05685e" font-size="17" font-weight="700" text-anchor="start">After commit</text>
+<text x="177" y="1208" fill="#123138" font-size="17" font-weight="400" text-anchor="start">Two audit events and two outbox records exist. Neither conflict adds a row.</text>
+<text x="48" y="1235" fill="#465f67" font-size="17" font-weight="400" text-anchor="start">With Kafka enabled, a separate publisher delivers these events. A duplicate delivery cannot undo version 2.</text>
+</svg>

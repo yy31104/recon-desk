@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseEnv } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
 
 const credentials = {
@@ -21,8 +20,7 @@ async function read(page: Page, path: string) {
 
 async function signIn(page: Page, username: keyof typeof credentials) {
   const key = credentials[username];
-  const file = resolve(test.info().config.rootDir, '../../.env');
-  const password = process.env.PILOT_E2E === '1' ? process.env[key] : parseEnv(readFileSync(file, 'utf8'))[key];
+  const password = process.env[key];
   if (!password) throw new Error('Missing local credential ' + key);
   await page.goto('/');
   await page.getByLabel('Username').fill(username);

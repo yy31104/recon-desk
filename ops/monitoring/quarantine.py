@@ -1,4 +1,4 @@
-"""Verify the RC3 quarantine alert through a disposable local Kafka and Grafana stack."""
+"""Verify the quarantine alert through a disposable local Kafka and Grafana stack."""
 
 import argparse
 import base64
@@ -115,7 +115,7 @@ class Grafana:
 
     def verify_queries(self):
         queries = [expr for panel in self.panels.values() for expr in panel]
-        check(len(self.panels) == 12 and len(queries) == 16, 'Expected the RC3 dashboard')
+        check(len(self.panels) == 12 and len(queries) == 16, 'Expected the review dashboard')
         for expr in queries:
             values = self.query(expr)
             check(values and all(math.isfinite(value) for value in values), f'No finite data for {expr}')

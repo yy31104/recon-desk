@@ -1,4 +1,4 @@
-"""Rehearse RC1 -> additive V3, frozen RC2 or current RC3 -> RC1 on one disposable local volume."""
+"""Verify migration compatibility and rollback against the previous application on an isolated database."""
 
 import argparse
 import hashlib
@@ -45,7 +45,7 @@ def copy_release(work, number=1):
     prefix = 'recon-desk/' if number == 1 else name + '/'
     revision = BASE_COMMIT if number == 1 else '95bdc7adcd1e3404384803d9437f6a4c5accb101'
     expected_hash = RC1 if number == 1 else 'f62f1cda2ef2cd1d5bcd71c0254ae889ec9812d704ebbb0a1529098b4e09d97c'
-    manifest = (ROOT / f'docs/evidence/RC{number}.sha256').read_bytes()
+    manifest = (HERE / f'inputs-{number}.sha256').read_bytes()
     check(sha(manifest) == expected_hash, f'Expected frozen RC{number} manifest')
     entries = manifest.decode().splitlines()
     for line in entries:
@@ -354,9 +354,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     releases = parser.add_mutually_exclusive_group()
     releases.add_argument('--rc2', action='store_true', help='Use frozen RC2 and V1–V5 as revision B')
-    releases.add_argument('--rc3', action='store_true', help='Use current RC3 and V1–V8 as revision B')
+    releases.add_argument('--current', '--rc3', action='store_true', help='Test the current application with V1–V8')
     args = parser.parse_args()
-    print('Command: python3 -u ops/rehearsal/run.py' + (' --rc3' if args.rc3 else ' --rc2' if args.rc2 else ''))
+    print('Command: python3 -u ops/rehearsal/run.py' + (' --current' if args.current else ' --rc2' if args.rc2 else ''))
     print('UTC start: ' + datetime.now(timezone.utc).isoformat(timespec='seconds'))
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='recon-c1-') as name:
@@ -370,7 +370,7 @@ def main():
               + ', Compose ' + task.run('docker', 'compose', 'version', '--short'))
         task.ensure_absent()
         try:
-            task.exercise(8 if args.rc3 else 5 if args.rc2 else 3)
+            task.exercise(8 if args.current else 5 if args.rc2 else 3)
         finally:
             task.clean()
     print(f'PASS in {time.monotonic() - started:.2f}s including cleanup. Temporary source and credentials removed.')

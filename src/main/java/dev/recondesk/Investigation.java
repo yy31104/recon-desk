@@ -1,6 +1,8 @@
 package dev.recondesk;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -21,15 +23,15 @@ class Investigation {
     String field;
     LocalDate windowDate;
     Instant createdAt;
-    String state;
+    @Enumerated(EnumType.STRING) InvestigationState state;
     String owner;
     int version;
 }
 
 record CaseSummary(UUID id, UUID provider, String scope, String category, String objectId,
                    String field, LocalDate windowDate, Instant createdAt,
-                   String state, String owner, int version) {}
+                   InvestigationState state, String owner, int version) {}
 
-interface Investigations extends Repository<Investigation, UUID> {
+interface CaseSummaries extends Repository<Investigation, UUID> {
     Optional<CaseSummary> findByWorkspaceAndId(UUID workspace, UUID id);
 }

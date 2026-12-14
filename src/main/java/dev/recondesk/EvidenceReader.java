@@ -83,10 +83,10 @@ class EvidenceReader {
     }
 
     private final NamedParameterJdbcTemplate db;
-    private final Investigations cases;
+    private final InvestigationRepository cases;
     private final ObjectMapper json;
 
-    EvidenceReader(NamedParameterJdbcTemplate db, Investigations cases, ObjectMapper json) {
+    EvidenceReader(NamedParameterJdbcTemplate db, InvestigationRepository cases, ObjectMapper json) {
         this.db = db;
         this.cases = cases;
         this.json = json;
@@ -94,7 +94,7 @@ class EvidenceReader {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Detail read(UUID workspace, UUID id, int limit, String cursor, UUID focusReportId, Integer focusOrdinal) {
-        var item = cases.findByWorkspaceAndId(workspace, id).orElseThrow(DeskController::missing);
+        var item = cases.requireVisible(workspace, id);
         if (limit < 1 || limit > 100 || (focusReportId == null) != (focusOrdinal == null)
                 || (focusOrdinal != null && focusOrdinal < 0)) throw invalid();
 

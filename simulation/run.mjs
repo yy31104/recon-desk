@@ -5,25 +5,17 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(join(root,'web/package.json'));
 const { chromium, expect } = require('@playwright/test');
-const [mode = '--replay', ref] = process.argv.slice(2);
-assert(['--replay','--reference','--live','--e2e'].includes(mode), 'See README for valid modes');
-const source = mode === '--reference' ? resolve(ref) : root;
+const [mode = '--replay', ...extra] = process.argv.slice(2);
+assert(['--replay','--e2e'].includes(mode) && extra.length === 0, 'Choose --replay or --e2e');
 const digest = data => createHash('sha256').update(data).digest('hex');
-if (mode === '--reference') {
-  // Only accept the original local RC1 as the control.
-  for (const line of readFileSync(join(root, 'docs/evidence/RC1.sha256'),'utf8').trim().split('\n')) {
-    const [sha, file] = line.split('  ');
-    assert.equal(digest(readFileSync(join(source,file))), sha, file);
-  }
-}
-const project = 'reconpilot' + randomBytes(7).toString('hex');
+const project = 'reconcheck' + randomBytes(7).toString('hex');
 // Docker Desktop can leave a zero-port binding unpublished. Ask the OS for
 // an unused loopback port and let Compose fail if another process gets it first.
 const server = createServer().listen(0, '127.0.0.1');
@@ -40,8 +32,7 @@ const write = (name, data) => writeFileSync(join(output,name+'.json'),JSON.strin
 console.log('Synthetic simulation only. Output:', output);
 function compose(...args) {
   return execFileSync('docker',['compose','--project-name',project,'--env-file','/dev/null',
-    '-f',join(root,'compose.yaml'),'-f','-',...args], {
-    input:JSON.stringify({services:{app:{build:{context:source}}}}),
+    '-f',join(root,'compose.yaml'),...args], {
     env:{...process.env,...keys, RECON_PORT:port}, cwd:root, encoding:'utf8',
     stdio:['pipe','pipe','inherit'],timeout:420000,maxBuffer:16*1024*1024
   }).trim();
@@ -105,7 +96,7 @@ try {
   assert.deepEqual(audit(),[]);
   if(mode==='--e2e'){
     const result=execFileSync(process.execPath,['node_modules/@playwright/test/cli.js','test'],{
-      cwd:join(root,'web'),env:{...process.env,...keys,PILOT_E2E:'1',BASE_URL:origin},encoding:'utf8',timeout:210000});
+      cwd:join(root,'web'),env:{...process.env,...keys,RECON_E2E:'1',BASE_URL:origin},encoding:'utf8',timeout:210000});
     writeFileSync(join(output,'e2e.txt'),result);
     console.log(result);
   } else {
@@ -115,16 +106,12 @@ try {
       actor(browser,'viewer','viewer','VIEWER')]));
     write('run',{type:'synthetic',mode,chromium:browser.version(),runTime:new Date().toISOString(),
       build:compose('images','-q','app'),script:digest(readFileSync(new URL(import.meta.url)))});
-    if (mode==='--live') {
-      await (await import('./live.mjs')).live(pages, output);
-    } else {
-      const result = await (await import('./replay.mjs')).replay(pages,output,interruptFixtures);
-      const rows = audit();
-      const scores = (await import('./score.mjs')).score(result,rows,original);
-      write('result',{synthetic:true,mode,...result,scores});
-      console.table(scores.map(({check,pass})=>({check,pass})));
-      if(scores.some(s=>!s.pass)) process.exitCode=1;
-    }
+    const result = await (await import('./replay.mjs')).replay(pages,output,interruptFixtures);
+    const rows = audit();
+    const scores = (await import('./score.mjs')).score(result,rows,original);
+    write('result',{synthetic:true,mode,...result,scores});
+    console.table(scores.map(({check,pass})=>({check,pass})));
+    if(scores.some(s=>!s.pass)) process.exitCode=1;
   }
   write('audit',audit());
 } catch(error) {
